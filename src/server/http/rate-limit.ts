@@ -37,9 +37,10 @@ export class RateLimiter {
 const shared = globalThis as typeof globalThis & { rintisApiLimiter?: RateLimiter };
 export const apiLimiter = shared.rintisApiLimiter ??= new RateLimiter();
 
-// Membaca alamat IP pengirim dari proxy tepercaya (bila TRUST_PROXY=true) atau fallback ke "local".
+// Membaca alamat IP pengirim dari proxy tepercaya (bila TRUST_PROXY=true atau berjalan di Vercel) atau fallback ke "local".
 export function clientIp(request: Request, env: Record<string, string | undefined> = process.env): string {
-  if (env.TRUST_PROXY !== "true") return "local";
+  const trustedProxy = env.TRUST_PROXY === "true" || Boolean(env.VERCEL && env.VERCEL !== "0");
+  if (!trustedProxy) return "local";
   const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
   const realIp = request.headers.get("x-real-ip")?.trim();
   const raw = forwarded || realIp || "";

@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { searchSite } from "@/features/sinara/site-search";
 import { listPublicConsultants } from "@/server/platform/consultants";
+import { ensurePlatformReady, flushPlatformWrites } from "@/server/platform/db";
 import { listServices } from "@/server/platform/services";
 
 export const metadata: Metadata = { title: "Hasil Pencarian", robots: { index: false } };
@@ -16,8 +17,10 @@ type Search = Promise<{ q?: string | string[] }>;
 
 async function Results({ searchParams }: { searchParams: Search }) {
   const { q } = await searchParams;
+  await ensurePlatformReady();
   const query = (Array.isArray(q) ? q[0] : q)?.slice(0, 80) ?? "";
   const hits = searchSite(query, 40, listPublicConsultants(), listServices());
+  await flushPlatformWrites();
 
   if (!query.trim()) {
     return <EmptyState title="Ketik kata kunci di kotak cari" description="Cari masalah bisnis, artikel, alat, konsultan, jasa, atau pertanyaan komunitas." />;

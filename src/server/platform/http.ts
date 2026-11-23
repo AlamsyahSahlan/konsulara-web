@@ -7,7 +7,7 @@ import { z } from "zod";
 import { JsonBodyError, readJsonBody } from "@/server/http/json-body";
 import { apiLimiter, limitRequest, RateLimitError } from "@/server/http/rate-limit";
 import { appLogger } from "@/server/logging/app-logger";
-import { ensurePlatformReady } from "@/server/platform/db";
+import { ensurePlatformReady, flushPlatformWrites } from "@/server/platform/db";
 import { PlatformError } from "@/server/platform/errors";
 import { readSessionToken, userFromRequest, type SessionUser } from "@/server/platform/auth";
 import { isAllowedOrigin, isSecureRequest } from "@/server/tasks/http";
@@ -69,7 +69,7 @@ export async function handle(
   await connection();
   try {
     limitRequest(request);
-    await ensurePlatformReady();
+    await ensurePlatformReady({ forceSync: Boolean(options.mutate) });
     if (options.mutate) {
       if (!isAllowedOrigin(request)) throw new PlatformError("ORIGIN_FORBIDDEN", "Permintaan harus berasal dari situs ini.");
     }
@@ -94,6 +94,7 @@ export async function handle(
       limit: (key, max, windowMs) => apiLimiter.consume(key, max, windowMs),
     };
     const result = await work(context);
+    await flushPlatformWrites();
     if (result instanceof Response) {
       for (const [key, value] of Object.entries(BASE_HEADERS)) if (!result.headers.has(key)) result.headers.set(key, value);
       for (const cookie of cookies) result.headers.append("Set-Cookie", cookie);

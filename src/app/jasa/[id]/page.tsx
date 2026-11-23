@@ -13,6 +13,7 @@ import { ConsultantAvatar } from "@/features/sinara/consultant-card";
 import { formatRupiah } from "@/features/sinara/consultants";
 import { OrderPanel } from "@/features/sinara/order-panel";
 import { SERVICES } from "@/features/sinara/services";
+import { ensurePlatformReady, flushPlatformWrites } from "@/server/platform/db";
 import { getService } from "@/server/platform/services";
 
 type Params = Promise<{ id: string }>;
@@ -24,14 +25,18 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { id } = await params;
   await connection();
+  await ensurePlatformReady();
   const service = getService(id);
+  await flushPlatformWrites();
   return service ? { title: service.title, description: service.summary } : { title: "Jasa tidak ditemukan" };
 }
 
 async function ServiceContent({ params }: { params: Params }) {
   const { id } = await params;
   await connection();
+  await ensurePlatformReady();
   const service = getService(id);
+  await flushPlatformWrites();
   if (!service) notFound();
   const consultant = service.consultant;
 

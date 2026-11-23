@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getService } from "@/server/platform/services";
 import { canTransitionOrder, validateOrder, type OrderStatus } from "@/features/sinara/orders";
 import { apiLimiter } from "@/server/http/rate-limit";
+import { openPrivateBytes, sealPrivateBytes } from "@/server/platform/crypto-envelope";
 import { audit, getDb, newId, nowIso, row, rows, transaction } from "@/server/platform/db";
 import { confirmEscrowRelease, escrowFor, openEscrowDispute, resolveEscrowDispute, startEscrowGracePeriod, type EscrowView } from "@/server/platform/escrow";
 import { conflict, forbidden, invalid, notFound, PlatformError } from "@/server/platform/errors";
@@ -247,12 +248,13 @@ export function postOrderDeliverable(
     if (!mime) throw invalid("Lampiran harus berformat PDF, CSV, PNG, JPEG, atau WebP.");
     safeFilename = file.filename.replace(/[^a-zA-Z0-9._-]/g, "-").slice(0, 80) || "hasil-kerja";
   }
+  const sealedFileBytes = file ? sealPrivateBytes(file.bytes) : null;
   const id = `dlv-${newId()}`;
   const stamp = nowIso();
   transaction((db) => {
     db.prepare(
       "INSERT INTO order_deliverables (id,order_id,sender_user_id,sender_role,note,filename,mime,bytes,size_bytes,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
-    ).run(id, orderId, user.id, role, note.trim(), safeFilename, mime, file?.bytes ?? null, file?.bytes.length ?? null, stamp);
+    ).run(id, orderId, user.id, role, note.trim(), safeFilename, mime, sealedFileBytes, file?.bytes.length ?? null, stamp);
     audit(user.id, "order.deliverable", orderId, safeFilename ?? "catatan");
   });
   const recipients = role === "user" ? consultantRecipients(order.consultant_id) : [order.user_id];
@@ -283,5 +285,5 @@ export function downloadOrderDeliverable(
     getDb().prepare("SELECT filename, mime, bytes FROM order_deliverables WHERE id=? AND order_id=?").get(itemId, orderId),
   );
   if (!item?.bytes || !item.mime) throw notFound("Berkas hasil kerja");
-  return { bytes: new Uint8Array(item.bytes), mime: item.mime, filename: item.filename ?? "hasil-kerja" };
+  return { bytes: openPrivateBytes(new Uint8Array(item.bytes)), mime: item.mime, filename: item.filename ?? "hasil-kerja" };
 }

@@ -34,6 +34,10 @@ export function parseServerEnv(source: Record<string, string | undefined>): Serv
   const normalized = Object.fromEntries(
     Object.entries(source).filter(([, value]) => value !== undefined && value.trim() !== ""),
   );
+  // Di Vercel, direktori proyek bersifat baca-saja sehingga modul analisis lama otomatis memakai memori bila tidak diatur khusus.
+  if (!normalized.ANALYSIS_STORAGE && source.VERCEL && source.VERCEL.trim() !== "" && source.VERCEL !== "0") {
+    normalized.ANALYSIS_STORAGE = "server-memory-demo";
+  }
 
   const result = serverEnvSchema.safeParse(normalized);
   if (!result.success) {

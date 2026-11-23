@@ -1,4 +1,5 @@
 import "server-only";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getServerEnv } from "@/config/env";
 import { analysisQuerySchema } from "@/features/analyses/analysis-contract";
@@ -27,7 +28,8 @@ export function requireLocalAnalysisRequest(request: Request) {
 export function getLocalAnalyses(): LocalAnalyses {
   if (!shared.rintisLocalAnalyses) {
     const env = getServerEnv();
-    const repository = new SqliteAnalysisRepository(env.ANALYSIS_DATA_DIR ?? join(process.cwd(), "data"));
+    const defaultDir = process.env.VERCEL ? join(tmpdir(), "konsulara-analyses") : join(process.cwd(), "data");
+    const repository = new SqliteAnalysisRepository(env.ANALYSIS_DATA_DIR ?? defaultDir);
     try {
       const store = new AnalysisStore(undefined, (principal) => {
         const local = repository.principal;

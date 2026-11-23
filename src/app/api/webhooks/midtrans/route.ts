@@ -1,11 +1,10 @@
 import { z } from "zod";
 
 import { readJsonBody } from "@/server/http/json-body";
-import { ensurePlatformReady } from "@/server/platform/db";
+import { ensurePlatformReady, flushPlatformWrites, getDb } from "@/server/platform/db";
 import { forbidden, notFound } from "@/server/platform/errors";
 import { toPlatformError } from "@/server/platform/http";
 import { cancelUnpaidInvoice, findInvoiceByNumber, markInvoicePaidInternal } from "@/server/platform/invoices";
-import { getDb } from "@/server/platform/db";
 import { verifyMidtransSignature } from "@/server/platform/payments";
 
 const midtransWebhookSchema = z.object({
@@ -19,7 +18,7 @@ const midtransWebhookSchema = z.object({
 
 export async function POST(request: Request): Promise<Response> {
   try {
-    await ensurePlatformReady();
+    await ensurePlatformReady({ forceSync: true });
     const raw = await readJsonBody(request, 32 * 1024);
     const parsed = midtransWebhookSchema.safeParse(raw);
     if (!parsed.success) return Response.json({ error: { code: "INVALID_INPUT", message: "Payload notifikasi tidak valid." } }, { status: 422 });
@@ -46,6 +45,7 @@ export async function POST(request: Request): Promise<Response> {
     } else if ((tx === "expire" || tx === "cancel" || tx === "deny") && invoice.status === "belum_dibayar") {
       cancelUnpaidInvoice(getDb(), invoice.kind, invoice.ref_id);
     }
+    await flushPlatformWrites();
     return Response.json({ ok: true });
   } catch (error) {
     const failure = toPlatformError(error, "midtrans-webhook");

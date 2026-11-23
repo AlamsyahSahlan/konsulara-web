@@ -41,7 +41,12 @@ export function isAllowedOrigin(request: Request, env: Record<string, string | u
       if (origin === new URL(configured).origin) return true;
     } catch { /* abaikan SITE_URL tidak valid */ }
   }
-  if (env.TRUST_PROXY === "true") {
+  const vercelHosts = [env.VERCEL_URL?.trim(), env.VERCEL_PROJECT_PRODUCTION_URL?.trim()].filter(Boolean) as string[];
+  for (const vh of vercelHosts) {
+    if (origin === `https://${vh.replace(/^https?:\/\//, "")}`) return true;
+  }
+  const trustedProxy = env.TRUST_PROXY === "true" || Boolean(env.VERCEL && env.VERCEL !== "0");
+  if (trustedProxy) {
     const proto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
     const host = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim() || request.headers.get("host")?.trim();
     if ((proto === "https" || proto === "http") && host && origin === `${proto}://${host}`) return true;
@@ -51,7 +56,8 @@ export function isAllowedOrigin(request: Request, env: Record<string, string | u
 
 export function isSecureRequest(request: Request, env: Record<string, string | undefined> = process.env): boolean {
   if (new URL(request.url).protocol === "https:") return true;
-  if (env.TRUST_PROXY === "true" && request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase() === "https") {
+  const trustedProxy = env.TRUST_PROXY === "true" || Boolean(env.VERCEL && env.VERCEL !== "0");
+  if (trustedProxy && request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase() === "https") {
     return true;
   }
   return false;

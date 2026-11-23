@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
-import { audit, getDb, row, rows, transaction } from "@/server/platform/db";
+import { audit, getDb, getStorageStatus, row, rows, transaction } from "@/server/platform/db";
 import { conflict, forbidden, notFound } from "@/server/platform/errors";
 import { suspendUser } from "@/server/platform/reports";
 import type { SessionUser } from "@/server/platform/auth";
@@ -41,6 +41,7 @@ export function overview() {
     subscriptions: {
       aktif: count("SELECT COUNT(*) n FROM subscriptions WHERE status='aktif'"),
     },
+    storage: getStorageStatus(),
     openReports: count("SELECT COUNT(*) n FROM reports WHERE status='open'"),
     questions: count("SELECT COUNT(*) n FROM questions WHERE hidden=0"),
     outbox: count("SELECT COUNT(*) n FROM notifications WHERE channel!='inapp' AND status='dicatat'"),

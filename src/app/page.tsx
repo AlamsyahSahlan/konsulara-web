@@ -93,7 +93,7 @@ export default function HomePage() {
       <section aria-labelledby="cara-kerja" className="grid items-center gap-10 lg:grid-cols-[0.9fr_1.1fr]">
         <div className="relative">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/photos/hero-pemilik-usaha.webp" alt="Pemilik usaha kecil tersenyum di tokonya (foto ilustrasi)" width={700} height={860} loading="lazy" className="aspect-[4/3] w-full rounded-3xl object-cover object-[center_20%] shadow-xl" />
+          <img src="/photos/sesi-konsultasi-rapi.jpg" alt="Konsultan bisnis berhijab dan jas formal menjelaskan laporan usaha menggunakan laptop (foto ilustrasi)" width={960} height={640} loading="lazy" className="aspect-[4/3] w-full rounded-3xl object-cover object-center shadow-xl" />
           <div className="absolute -bottom-5 right-4 rounded-2xl bg-brand px-5 py-4 text-white shadow-xl sm:right-8">
             <p className="font-serif text-3xl font-bold text-[#e9c36e]">3 langkah</p>
             <p className="text-sm text-white/85">dari cerita sampai sesi konsultasi</p>

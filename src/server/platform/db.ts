@@ -2,10 +2,18 @@ import "server-only";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import { DatabaseSync } from "node:sqlite";
+import { DatabaseSync, type SQLInputValue, type StatementSync } from "node:sqlite";
 
 import { platformConfig } from "@/server/platform/config";
+import { hasEncryptionKey } from "@/server/platform/crypto-envelope";
 import { hashPassword } from "@/server/platform/password";
+import {
+  flushWritesToTurso,
+  hydrateFromTurso,
+  isMutatingSql,
+  syncIncrementalFromTurso,
+  type CapturedWrite,
+} from "@/server/platform/turso-client";
 import { appLogger } from "@/server/logging/app-logger";
 
 const MIGRATIONS: readonly string[] = [
@@ -573,8 +581,52 @@ const MIGRATIONS: readonly string[] = [
   `,
 ];
 
-type Shared = typeof globalThis & { konsularaPlatformDb?: { db: DatabaseSync; file: string; version?: number } };
+type DbState = {
+  rawDb: DatabaseSync;
+  proxyDb: DatabaseSync;
+  file: string;
+  tursoUrl?: string;
+  version?: number;
+  captureEnabled: boolean;
+  hydrated: boolean;
+  lastSeq: number;
+  lastSyncAt: number;
+  pendingWrites: CapturedWrite[];
+};
+
+type Shared = typeof globalThis & { konsularaPlatformDb?: DbState };
 const shared = globalThis as Shared;
+
+function wrapStatement(stmt: StatementSync, sql: string, state: DbState): StatementSync {
+  if (!isMutatingSql(sql)) return stmt;
+  return new Proxy(stmt, {
+    get(target, prop, receiver) {
+      if (prop === "run") {
+        return (...args: SQLInputValue[]) => {
+          const res = target.run(...args);
+          if (state.captureEnabled) {
+            state.pendingWrites.push({ sql, args });
+          }
+          return res;
+        };
+      }
+      const val = Reflect.get(target, prop, receiver);
+      return typeof val === "function" ? val.bind(target) : val;
+    },
+  });
+}
+
+function wrapDatabase(rawDb: DatabaseSync, state: DbState): DatabaseSync {
+  return new Proxy(rawDb, {
+    get(target, prop, receiver) {
+      if (prop === "prepare") {
+        return (sql: string) => wrapStatement(target.prepare(sql), sql, state);
+      }
+      const val = Reflect.get(target, prop, receiver);
+      return typeof val === "function" ? val.bind(target) : val;
+    },
+  });
+}
 
 function migrate(db: DatabaseSync) {
   const current = Number((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version);
@@ -605,53 +657,125 @@ async function ensureAdmin(db: DatabaseSync) {
   appLogger.info("Akun admin awal dibuat dari konfigurasi", { code: "ADMIN_BOOTSTRAPPED" });
 }
 
-export function getDb(): DatabaseSync {
-  const file = join(platformConfig().dataDir, "platform.sqlite");
+function openState(): DbState {
+  const cfg = platformConfig();
+  const file = join(cfg.dataDir, "platform.sqlite");
+  const tursoUrl = cfg.isTursoConfigured ? cfg.TURSO_DATABASE_URL : undefined;
   const open = shared.konsularaPlatformDb;
-  if (open && open.file === file) {
+  if (open && open.file === file && open.tursoUrl === tursoUrl) {
     if (open.version !== MIGRATIONS.length) {
-      migrate(open.db);
+      migrate(open.rawDb);
       open.version = MIGRATIONS.length;
     }
-    return open.db;
+    open.captureEnabled = Boolean(tursoUrl);
+    return open;
   }
-  open?.db.close();
-  mkdirSync(platformConfig().dataDir, { recursive: true });
-  const db = new DatabaseSync(file, { timeout: 5000 });
-  db.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON; PRAGMA trusted_schema=OFF;");
-  migrate(db);
-  shared.konsularaPlatformDb = { db, file, version: MIGRATIONS.length };
-  return db;
+  open?.rawDb.close();
+  mkdirSync(cfg.dataDir, { recursive: true });
+  const rawDb = new DatabaseSync(file, { timeout: 5000 });
+  rawDb.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON; PRAGMA trusted_schema=OFF;");
+  migrate(rawDb);
+  const state: DbState = {
+    rawDb,
+    proxyDb: rawDb,
+    file,
+    tursoUrl,
+    version: MIGRATIONS.length,
+    captureEnabled: Boolean(tursoUrl),
+    hydrated: false,
+    lastSeq: 0,
+    lastSyncAt: 0,
+    pendingWrites: [],
+  };
+  state.proxyDb = wrapDatabase(rawDb, state);
+  shared.konsularaPlatformDb = state;
+  return state;
 }
 
-// Memastikan admin awal ada. Dipanggil dari route auth saat pertama dipakai.
+export function getDb(): DatabaseSync {
+  return openState().proxyDb;
+}
+
+export type StorageStatusView = {
+  mode: "turso-cloud" | "vercel-ephemeral" | "sqlite-local";
+  encryptedBlobs: boolean;
+};
+
+export function getStorageStatus(): StorageStatusView {
+  const cfg = platformConfig();
+  const mode = cfg.isTursoConfigured
+    ? "turso-cloud"
+    : cfg.isVercel
+      ? "vercel-ephemeral"
+      : "sqlite-local";
+  return { mode, encryptedBlobs: hasEncryptionKey() };
+}
+
+// Memastikan replika tersinkron dengan Turso (bila diaktifkan) dan admin awal tersedia.
 let bootstrapped: string | undefined;
-export async function ensurePlatformReady(): Promise<DatabaseSync> {
-  const db = getDb();
-  const key = shared.konsularaPlatformDb?.file;
-  if (bootstrapped !== key) {
-    await ensureAdmin(db);
-    bootstrapped = key;
+export async function ensurePlatformReady(options: { forceSync?: boolean } = {}): Promise<DatabaseSync> {
+  const cfg = platformConfig();
+  const state = openState();
+  if (cfg.isTursoConfigured && cfg.TURSO_DATABASE_URL && cfg.TURSO_AUTH_TOKEN) {
+    if (!state.hydrated) {
+      state.captureEnabled = false;
+      try {
+        state.lastSeq = await hydrateFromTurso(state.rawDb, cfg.TURSO_DATABASE_URL, cfg.TURSO_AUTH_TOKEN, MIGRATIONS);
+        state.hydrated = true;
+        state.lastSyncAt = Date.now();
+      } finally {
+        state.captureEnabled = true;
+      }
+    } else if (options.forceSync || Date.now() - state.lastSyncAt > 1500) {
+      state.captureEnabled = false;
+      try {
+        state.lastSeq = await syncIncrementalFromTurso(state.rawDb, cfg.TURSO_DATABASE_URL, cfg.TURSO_AUTH_TOKEN, state.lastSeq);
+        state.lastSyncAt = Date.now();
+      } finally {
+        state.captureEnabled = true;
+      }
+    }
   }
-  return db;
+  const key = `${state.file}:${state.tursoUrl ?? "local"}`;
+  if (bootstrapped !== key) {
+    await ensureAdmin(state.proxyDb);
+    bootstrapped = key;
+    if (state.pendingWrites.length > 0) {
+      await flushPlatformWrites();
+    }
+  }
+  return state.proxyDb;
+}
+
+export async function flushPlatformWrites(): Promise<void> {
+  const state = shared.konsularaPlatformDb;
+  if (!state || state.pendingWrites.length === 0) return;
+  const cfg = platformConfig();
+  const batch = state.pendingWrites.splice(0, state.pendingWrites.length);
+  if (!cfg.isTursoConfigured || !cfg.TURSO_DATABASE_URL || !cfg.TURSO_AUTH_TOKEN) return;
+  const newSeq = await flushWritesToTurso(cfg.TURSO_DATABASE_URL, cfg.TURSO_AUTH_TOKEN, batch);
+  if (newSeq > state.lastSeq) state.lastSeq = newSeq;
+  state.lastSyncAt = Date.now();
 }
 
 export function closeDb() {
-  shared.konsularaPlatformDb?.db.close();
+  shared.konsularaPlatformDb?.rawDb.close();
   delete shared.konsularaPlatformDb;
   bootstrapped = undefined;
 }
 
 // Transaksi tulis; BEGIN IMMEDIATE mencegah dua penulis berebut pada pemeriksaan-lalu-tulis.
 export function transaction<T>(work: (db: DatabaseSync) => T): T {
-  const db = getDb();
-  db.exec("BEGIN IMMEDIATE");
+  const state = openState();
+  const checkpoint = state.pendingWrites.length;
+  state.rawDb.exec("BEGIN IMMEDIATE");
   try {
-    const result = work(db);
-    db.exec("COMMIT");
+    const result = work(state.proxyDb);
+    state.rawDb.exec("COMMIT");
     return result;
   } catch (error) {
-    db.exec("ROLLBACK");
+    state.pendingWrites.length = checkpoint;
+    state.rawDb.exec("ROLLBACK");
     throw error;
   }
 }

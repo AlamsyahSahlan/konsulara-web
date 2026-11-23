@@ -25,9 +25,10 @@ Pemetaan dari Alodokter ke Konsulara dan rincian alurnya ada di [docs/alur-konsu
 
 Situs juga menyediakan `sitemap.xml` dan `robots.txt` (isi diatur lewat `SITE_URL` di `.env.local`), metadata Open Graph, dan data terstruktur untuk artikel dan situs. Halaman pribadi (akun, janji, chat, invoice, admin, portal, Ruang Kerja) dan API tidak diindeks.
 
-### Akun, admin, dan basis data platform
+### Akun, admin, dan basis data platform (Lokal maupun Vercel + Turso Gratis)
 
-- Data platform ada di `platform.sqlite` (folder `PLATFORM_DATA_DIR`, bawaan `data/`, tidak masuk git). Skema bermigrasi otomatis. Cadangkan file ini beserta `-wal` dan `-shm` saat server berhenti.
+- **Di komputer lokal:** data platform tersimpan otomatis di `platform.sqlite` (folder `data/`, tidak masuk git).
+- **Di Vercel Gratis + Turso Gratis:** isi `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, dan `DATA_ENCRYPTION_KEY` di pengaturan *Environment Variables* Vercel. Seluruh skema tabel bermigrasi otomatis ke Turso, setiap perubahan disinkronkan secara atomik ke awan, dan seluruh berkas rahasia (Kartu Tanda Penduduk, sertifikat, serta lampiran hasil jasa) dienkripsi otomatis memakai **AES-256-GCM** sebelum disimpan ke basis data ([crypto-envelope.ts](src/server/platform/crypto-envelope.ts) & [turso-client.ts](src/server/platform/turso-client.ts)). Tanpa `DATA_ENCRYPTION_KEY`, server awan menolak unggahan KTP agar tidak pernah tersimpan polos.
 - **Admin pertama** dibuat otomatis dari `ADMIN_EMAIL` dan `ADMIN_PASSWORD` di `.env.local` (hanya bila belum ada admin). Ganti kata sandinya di halaman Akun setelah masuk.
 - Peran: `pebisnis`, `konsultan`, `admin`. Sesi memakai cookie `konsulara_session` (httpOnly, SameSite=Lax); yang tersimpan hanya hash token. Kata sandi di-hash dengan scrypt.
 - **Profil contoh** (10 konsultan bawaan) tidak punya akun: sesi, pesanan jasa, chat, dan jawaban komunitas untuknya ditangani admin sebagai "Operator Konsulara" lewat Portal Konsultan. Admin dapat menyembunyikan tiap profil atau seluruh demo dari **Kelola konsultan > Profil contoh**. Pengaturan disimpan di server, berlaku pada katalog, rekomendasi, pencarian, sitemap, profil langsung, dan pemesanan baru; riwayat operator tidak dihapus.

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { CATEGORIES, type CategoryId } from "@/features/sinara/categories";
 import { CONSULTANTS, findConsultant, type Consultant } from "@/features/sinara/consultants";
 import { audit, getDb, nowIso, row, rows, transaction } from "@/server/platform/db";
+import { openPrivateBytes, sealPrivateBytes } from "@/server/platform/crypto-envelope";
 import { conflict, forbidden, invalid, notFound } from "@/server/platform/errors";
 import { stripImageMetadata } from "@/server/platform/image-sanitize";
 import { notify } from "@/server/platform/notify";
@@ -464,8 +465,9 @@ export function addConsultantDocument(
   if (!own) throw notFound("Simpan profil konsultan terlebih dahulu sebelum mengunggah dokumen.");
   if (own.status === "suspended" || own.status === "archived") throw forbidden("Profil ditangguhkan atau diarsipkan.");
   if (bytes.length === 0 || bytes.length > MAX_DOC_BYTES) throw invalid(`Dokumen harus berukuran 1 KB sampai ${MAX_DOC_BYTES / 1024} KB.`);
-  const mime = sniffDocument(bytes);
-  if (!mime) throw invalid("Dokumen harus berformat PDF, PNG, JPEG, atau WebP asli.");
+  const detectedMime = sniffDocument(bytes);
+  if (!detectedMime) throw invalid("Dokumen harus berformat PDF, PNG, JPEG, atau WebP asli.");
+  const sealedBytes = sealPrivateBytes(bytes);
   const id = `doc-${crypto.randomUUID()}`;
   const stamp = nowIso();
   transaction((db) => {
@@ -475,10 +477,10 @@ export function addConsultantDocument(
     }
     db.prepare(
       "INSERT INTO consultant_documents (id,consultant_id,kind,label,mime,bytes,size_bytes,created_at) VALUES (?,?,?,?,?,?,?,?)",
-    ).run(id, own.id, meta.kind, meta.label, mime, bytes, bytes.length, stamp);
+    ).run(id, own.id, meta.kind, meta.label, detectedMime, sealedBytes, bytes.length, stamp);
     audit(user.id, "consultant.document_upload", own.id, `${meta.kind}:${meta.label}`);
   });
-  return { id, kind: meta.kind, label: meta.label, mime, sizeBytes: bytes.length, createdAt: stamp };
+  return { id, kind: meta.kind, label: meta.label, mime: detectedMime, sizeBytes: bytes.length, createdAt: stamp };
 }
 
 export function getConsultantDocumentFile(
@@ -493,7 +495,8 @@ export function getConsultantDocumentFile(
   if (viewer.role !== "admin" && viewer.id !== ownerId) throw forbidden("Dokumen verifikasi bersifat rahasia untuk pemilik dan Admin.");
   const ext = found.mime === "application/pdf" ? "pdf" : found.mime === "image/png" ? "png" : found.mime === "image/webp" ? "webp" : "jpg";
   const safeName = found.label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || found.kind;
-  return { bytes: new Uint8Array(found.bytes), mime: found.mime, filename: `${found.kind}-${safeName}.${ext}` };
+  const plainBytes = openPrivateBytes(new Uint8Array(found.bytes));
+  return { bytes: plainBytes, mime: found.mime, filename: `${found.kind}-${safeName}.${ext}` };
 }
 
 export function removeConsultantDocument(user: SessionUser, docId: string): void {

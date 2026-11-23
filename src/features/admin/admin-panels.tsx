@@ -36,6 +36,7 @@ type Overview = {
   invoices: { dibayar: number; nilaiDibayarIdr: number };
   escrow?: { ditahanIdr: number; sengketa: number; siapCairIdr: number; pencairanMenunggu?: number };
   subscriptions?: { aktif: number };
+  storage?: { mode: "turso-cloud" | "vercel-ephemeral" | "sqlite-local"; encryptedBlobs: boolean };
   openReports: number; questions: number; outbox: number;
 };
 
@@ -70,6 +71,22 @@ export function OverviewPanel() {
   }
   return (
     <div className="space-y-4">
+      {o.storage ? (
+        <Alert
+          tone={o.storage.mode === "vercel-ephemeral" ? "warning" : "info"}
+          title={
+            o.storage.mode === "turso-cloud"
+              ? "Basis data awan Turso aktif"
+              : o.storage.mode === "vercel-ephemeral"
+                ? "Penyimpanan sementara Vercel (/tmp) — belum terhubung ke Turso"
+                : "Basis data SQLite lokal (data/platform.sqlite)"
+          }
+        >
+          {o.storage.mode === "vercel-ephemeral"
+            ? "Pasang TURSO_DATABASE_URL, TURSO_AUTH_TOKEN, dan DATA_ENCRYPTION_KEY di pengaturan Vercel agar data tidak hilang."
+            : `Enkripsi berkas KTP/privat (AES-256-GCM): ${o.storage.encryptedBlobs ? "Aktif" : "Belum diisi (isi DATA_ENCRYPTION_KEY di .env.local / Vercel)"}.`}
+        </Alert>
+      ) : null}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-4">
         <div className="space-y-0.5">
           <p className="text-sm font-semibold">Cadangan Basis Data Platform</p>

@@ -377,7 +377,7 @@ export function ConsultantVerificationDocs({ onChanged }: { onChanged: () => voi
       <div className="space-y-1">
         <h2 id="dokumen-bukti" className="font-serif text-2xl font-semibold">Dokumen Bukti Identitas & Sertifikasi (Khusus Admin)</h2>
         <p className="max-w-3xl text-sm text-muted">
-          Unggah foto KTP, sertifikat profesi, ijazah, atau bukti portofolio (PDF/PNG/JPEG/WebP, maksimal 1 MB per berkas). Berkas disimpan tertutup dan <strong>hanya dapat dilihat olehmu serta Admin pemeriksa</strong>.
+          Unggah foto KTP, sertifikat profesi, ijazah, atau bukti portofolio (PDF/PNG/JPEG/WebP, maksimal 1 MB per berkas). Berkas dienkripsi otomatis dengan AES-256-GCM di server awan dan <strong>hanya dapat dibuka olehmu serta Admin pemeriksa</strong>. Untuk pengujian kampus/demo publik, gunakan gambar contoh saja, bukan foto KTP asli.
         </p>
       </div>
       <Card className="space-y-5">
