@@ -1,0 +1,163 @@
+@import "tailwindcss";
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+/*
+ * Sumber tunggal design token Konsulara (tema terang dengan biru tua dan emas yang bernuansa konsultasi bisnis profesional).
+ * Setiap pasangan teks/latar dan latar/focus diuji kontrasnya di tests/unit/design-tokens.test.ts.
+ * Nilai teks warning dan accent dibuat lebih gelap dari spesifikasi karena nilai asli gagal AA sebagai teks.
+ */
+@theme {
+  --font-sans: var(--font-jakarta), var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-serif: var(--font-fraunces), ui-serif, Georgia, serif;
+
+  /* Permukaan */
+  --color-background: #f7f6f2;
+  --color-surface: #ffffff;
+  --color-surface-raised: #ffffff;
+  --color-surface-muted: #efeee8;
+
+  /* Teks */
+  --color-foreground: #0f1b2d;
+  --color-muted: #4f5b6e;
+
+  /* Garis */
+  --color-border: #e2e0d8;
+  --color-border-strong: #a5a395;
+
+  /* Primer biru tua */
+  --color-brand: #12325a;
+  --color-brand-hover: #0b2342;
+  --color-brand-foreground: #ffffff;
+  --color-brand-soft: #e8edf5;
+  --color-brand-strong: #12325a;
+
+  /* Aksen emas */
+  --color-accent: #c9972b;
+  --color-accent-hover: #b5841f;
+  --color-accent-foreground: #0f1b2d;
+  --color-accent-soft: #faf2de;
+  --color-accent-strong: #7a5410;
+
+  /* Focus ring */
+  --color-focus: #12325a;
+
+  /* Status */
+  --color-success: #176a40;
+  --color-success-soft: #e5f4ec;
+  --color-warning: #8a5a12;
+  --color-warning-soft: #fbf1dc;
+  --color-danger: #a63d40;
+  --color-danger-soft: #f6e6e6;
+  --color-danger-solid: #a63d40;
+  --color-danger-solid-hover: #8c3134;
+  --color-danger-solid-foreground: #ffffff;
+  --color-info: #1b3f73;
+  --color-info-soft: #e8edf5;
+
+  /* Radius */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.625rem;
+
+  /* Shadow lembut untuk latar terang */
+  --shadow-sm: 0 1px 2px rgb(15 27 45 / 0.07);
+  --shadow-md: 0 4px 12px rgb(15 27 45 / 0.09);
+  --shadow-lg: 0 12px 32px rgb(15 27 45 / 0.14);
+
+  /* Durasi transisi */
+  --default-transition-duration: 150ms;
+}
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-foreground);
+}
+
+dialog::backdrop {
+  background: rgb(27 31 29 / 0.4);
+}
+
+.report-sheet {
+  overflow-wrap: anywhere;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media print {
+  @page { size: A4; margin: 16mm; }
+  body:has(.business-report-page) {
+    background: white;
+    color: black;
+    overflow: visible !important;
+  }
+  body:has(.business-report-page) aside,
+  body:has(.business-report-page) dialog,
+  body:has(.business-report-page) header:has(button[aria-controls]),
+  body:has(.business-report-page) a[href="#main-content"],
+  .business-report-page .report-actions {
+    display: none !important;
+  }
+  body:has(.business-report-page) > div,
+  body:has(.business-report-page) #main-content,
+  .business-report-page {
+    display: block !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .report-sheet {
+    border: 0;
+    padding: 0;
+    color: black;
+    background: white;
+    box-shadow: none;
+    font-size: 10.5pt;
+    line-height: 1.5;
+  }
+  .report-sheet h1 { font-size: 22pt; }
+  .report-sheet h2 { font-size: 15pt; }
+  .report-sheet h3 { font-size: 11pt; }
+  .report-sheet h1, .report-sheet h2, .report-sheet h3 { break-after: avoid; }
+  .report-sheet p, .report-sheet li { widows: 3; orphans: 3; }
+  .report-sheet .report-fields { display: block; }
+  .report-sheet .report-fields > div { break-inside: avoid; margin-bottom: 8pt; }
+  .report-sheet thead { display: table-header-group; }
+  .report-sheet tfoot { display: table-row-group; }
+  .report-sheet tr { break-inside: avoid; }
+  .report-sheet .report-mode { border: 1pt solid black; color: black; background: white; }
+  .report-sheet .report-table [role="region"] { overflow: visible; border: 0; }
+  .report-sheet .report-table table { min-width: 0; width: 100%; font-size: 8.5pt; }
+  .report-sheet .report-table th, .report-sheet .report-table td { padding: 5pt; }
+  .report-sheet .report-metrics { display: grid; grid-template-columns: 1fr 1fr; }
+  .report-sheet .report-metrics > div { break-inside: avoid; color: black; border-color: #999; }
+}
+
+/* Hormati pengguna yang meminta gerakan dikurangi. Status tetap disampaikan lewat teks. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

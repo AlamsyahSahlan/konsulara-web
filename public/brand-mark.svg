@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+  <title>Konsulara - konsultasi bisnis</title>
+  <defs>
+    <linearGradient id="bg" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1b4a80"/>
+      <stop offset="1" stop-color="#0b2342"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="30" y1="14" x2="48" y2="34" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#f0c86a"/>
+      <stop offset="1" stop-color="#c9972b"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="18" fill="url(#bg)"/>
+  <path d="M22 15V49" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/>
+  <path d="M25 37L43 50" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M26 33L44 17M33 16H45V28" stroke="url(#gold)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
