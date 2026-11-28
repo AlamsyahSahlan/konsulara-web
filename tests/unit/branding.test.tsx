@@ -30,8 +30,7 @@ it("beranda menjelaskan alur Cek Masalah ke konsultan tanpa mengklaim AI atau ko
   expect(screen.getByText(/Agen MOCK/)).toBeTruthy();
   expect(screen.getByText(/Profil bertanda "Profil contoh" adalah data fiktif untuk mencoba alur/)).toBeTruthy();
   expect(screen.getByText(/Bukan jaminan hasil usaha/)).toBeTruthy();
-  expect(screen.getByText(/Ulasan berikut ditulis sebagai contoh/)).toBeTruthy();
-  expect(screen.getAllByText("Contoh").length).toBeGreaterThanOrEqual(3);
+  expect(screen.queryByText(/Ulasan berikut ditulis sebagai contoh/)).toBeNull();
   expect(screen.getByRole("heading", { name: "Pertanyaan yang sering diajukan" })).toBeTruthy();
   expect(document.querySelector('script[type="application/ld+json"]')?.textContent).toContain("SearchAction");
   expect(AGENTS.map((agent) => agent.name)).toEqual(["ARA Pengarah", "DIKA Diagnosa", "CHIKA Chat", "PROMA Promosi", "LAPA Laporan", "JADI Jadwal"]);

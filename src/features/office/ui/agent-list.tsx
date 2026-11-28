@@ -11,7 +11,7 @@ export type AgentFilter = AgentStatus | "all";
 
 const FILTER_OPTIONS: readonly { value: AgentFilter; label: string }[] = [
   { value: "all", label: "Semua" },
-  ...AGENT_STATUS_ORDER.map((status) => ({ value: status, label: STATUS_LABEL[status] })),
+  ...AGENT_STATUS_ORDER.filter((status) => status !== "error").map((status) => ({ value: status, label: STATUS_LABEL[status] })),
 ];
 
 export function agentMatchesFilter(filter: AgentFilter, status: AgentStatus): boolean {

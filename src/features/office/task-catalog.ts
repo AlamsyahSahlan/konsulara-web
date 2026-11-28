@@ -60,7 +60,7 @@ export const TASK_TEMPLATES: readonly TaskTemplate[] = [
   {
     id: "write-report",
     agentId: "document",
-    title: "Menyusun ringkasan konsultasi",
+    title: "Menyusun ringkasan sesi & bukti PDF",
     durationSec: 60,
     collaborative: false,
     simulateFailure: false,

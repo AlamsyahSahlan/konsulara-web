@@ -24,11 +24,11 @@ type ChatLine = ({ role: "user"; text: string } | ({ role: "agent" } & AgentMess
 type StatusState = ConsultStatus | "loading" | "unavailable";
 
 const CLIENT_TIMEOUT_MS = CONSULT_DEADLINE_MS + 10000;
-const PROVIDER_NAME: Record<ConsultProvider, string> = { gemini: "Gemini", copilot: "Copilot" };
+const PROVIDER_NAME: Record<ConsultProvider, string> = { copilot: "Copilot" };
 
 function start(initialText: string, mode: Mode): { lines: ChatLine[]; state: ChatState } {
   let nextId = 0;
-  const lines: ChatLine[] = [{ id: nextId++, role: "agent", ...(mode === "mock" ? greeting() : greetingAI(mode)) }];
+  const lines: ChatLine[] = [{ id: nextId++, role: "agent", ...(mode === "mock" ? greeting() : greetingAI()) }];
   let state = initialChatState();
   const text = initialText.trim();
   if (text && mode === "mock") {
@@ -74,7 +74,6 @@ export function ChatView({ initialText = "" }: { initialText?: string }) {
   const logRef = useRef<HTMLDivElement>(null);
   const idRef = useRef(initial.lines.length);
   const abortRef = useRef<AbortController | null>(null);
-  const interactedRef = useRef(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -84,19 +83,10 @@ export function ChatView({ initialText = "" }: { initialText?: string }) {
         if (controller.signal.aborted) return;
         const parsed = consultStatusSchema.safeParse(body);
         setStatus(parsed.success ? parsed.data : "unavailable");
-        // Gemini dipilih otomatis bila key siap, sementara mode MOCK tetap tersedia bagi yang menolak kirim data ke AI.
-        if (parsed.success && parsed.data.gemini?.ready && !interactedRef.current) {
-          const fresh = start("", "gemini");
-          idRef.current = fresh.lines.length;
-          setLines(fresh.lines);
-          setState(fresh.state);
-          setMode("gemini");
-          setDraft(initialText.trim().slice(0, 1000));
-        }
       })
       .catch(() => { if (!controller.signal.aborted) setStatus("unavailable"); });
     return () => controller.abort();
-  }, [initialText]);
+  }, []);
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
@@ -147,7 +137,6 @@ export function ChatView({ initialText = "" }: { initialText?: string }) {
   }
 
   function send(value: string) {
-    interactedRef.current = true;
     if (mode === "mock") sendMock(value);
     else void sendAI(mode, value);
   }
@@ -173,10 +162,8 @@ export function ChatView({ initialText = "" }: { initialText?: string }) {
   }
 
   const copilotReady = typeof status === "object" && status.ready;
-  const gemini = typeof status === "object" ? status.gemini : undefined;
   const modes: readonly (readonly [Mode, string, boolean])[] = [
     ["mock", "MOCK (aturan)", true],
-    ...(gemini?.ready ? [["gemini", "Gemini (AI)", true] as const] : []),
     ["copilot", "Copilot SDK (AI)", copilotReady],
   ];
   const lastAgentId = [...lines].reverse().find((line) => line.role === "agent")?.id;
@@ -193,11 +180,9 @@ export function ChatView({ initialText = "" }: { initialText?: string }) {
           <div>
             <p className="text-sm font-semibold">CHIKA · Agen Chat Konsulara</p>
             <p className="text-xs text-muted">
-              {mode === "gemini" && gemini
-                ? "Mode Gemini AI aktif. Percakapan tidak disimpan di server Konsulara."
-                : mode === "copilot" && typeof status === "object"
-                  ? `Copilot SDK · model ${status.model}. Percakapan tidak disimpan aplikasi.`
-                  : "Mode lokal (aturan tanpa AI). Data tetap di perambanmu dan tidak dikirim keluar."}
+              {mode === "copilot" && typeof status === "object"
+                ? `Copilot SDK · model ${status.model}. Percakapan tidak disimpan aplikasi.`
+                : "Mode lokal (aturan tanpa AI). Data tetap di perambanmu dan tidak dikirim keluar."}
             </p>
           </div>
         </div>
@@ -212,7 +197,7 @@ export function ChatView({ initialText = "" }: { initialText?: string }) {
               type="button"
               aria-pressed={mode === value}
               disabled={!enabled}
-              onClick={() => { interactedRef.current = true; if (mode !== value) reset(value); }}
+              onClick={() => { if (mode !== value) reset(value); }}
               className={cn(
                 "inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60",
                 mode === value ? "border-brand bg-brand text-brand-foreground" : "border-border-strong bg-surface hover:bg-surface-muted",
@@ -224,18 +209,7 @@ export function ChatView({ initialText = "" }: { initialText?: string }) {
         </div>
         {status === "loading" ? <p role="status" className="text-xs text-muted">Memeriksa mode asisten...</p> : null}
         {status === "unavailable" ? <p className="text-xs text-muted">Status layanan AI tidak dapat dimuat. Mode lokal tetap dapat digunakan.</p> : null}
-        {copilotNotice && !gemini?.ready ? <p className="text-xs text-muted">Copilot SDK belum aktif: {copilotNotice}</p> : null}
-        {mode === "gemini" ? (
-          <div className="space-y-2">
-            <Alert tone="warning" title="Pesanmu dikirim ke layanan Gemini (Google)">
-              Pesan akan diproses model AI Google. Pada Free Tier, Google dapat memakai data untuk meningkatkan layanannya. Jangan menulis data pribadi, rahasia usaha, atau data pelanggan.
-            </Alert>
-            <label className="inline-flex items-start gap-2 text-sm">
-              <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} className="mt-0.5 size-4 accent-[var(--color-brand)]" />
-              Saya mengerti dan setuju pesan percakapan ini dikirim ke Gemini.
-            </label>
-          </div>
-        ) : null}
+        {copilotNotice ? <p className="text-xs text-muted">Copilot SDK belum aktif: {copilotNotice}</p> : null}
         {mode === "copilot" ? (
           <div className="space-y-2">
             <Alert tone="warning" title="Pesanmu dikirim ke layanan Copilot (GitHub)">
@@ -292,7 +266,7 @@ export function ChatView({ initialText = "" }: { initialText?: string }) {
           autoComplete="off"
           disabled={inputBlocked}
           onChange={(event) => setDraft(event.target.value)}
-          placeholder={mode !== "mock" && !consent ? "Centang persetujuan di atas untuk mulai mengirim" : mode === "gemini" ? "Tanya apa saja..." : "Tulis masalah bisnismu di sini..."}
+          placeholder={mode !== "mock" && !consent ? "Centang persetujuan di atas untuk mulai mengirim" : "Tulis masalah bisnismu di sini..."}
         />
         <Button type="submit" disabled={inputBlocked || !draft.trim()}><Send aria-hidden className="size-4" /> Kirim</Button>
       </form>

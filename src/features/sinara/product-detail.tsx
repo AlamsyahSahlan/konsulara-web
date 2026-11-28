@@ -11,7 +11,7 @@ import { Card } from "@/components/ui/card";
 import { formatRupiah } from "@/features/sinara/consultants";
 import { FREE_SHIPPING_FROM_IDR, PRODUCT_QTY_MAX, SHIPPING_FLAT_IDR, findProductCategory, type ProductItem } from "@/features/sinara/products";
 import { ProductArt } from "@/features/sinara/product-art";
-import { CartLink, FOCUS, KindPill, ShopeeLink, addNotice } from "@/features/sinara/shop-front";
+import { FOCUS, KindPill, ShopeeLink, addNotice } from "@/features/sinara/shop-front";
 import { useCart } from "@/features/sinara/use-cart";
 import { cn } from "@/lib/cn";
 
@@ -25,12 +25,9 @@ export function ProductDetail({ product }: { product: ProductItem }) {
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <nav aria-label="Jejak halaman" className="text-sm text-muted">
-          <Link href="/toko" className="underline-offset-4 hover:underline">Toko</Link> / <span aria-current="page">{product.title}</span>
-        </nav>
-        <CartLink count={cart.count} />
-      </div>
+      <nav aria-label="Jejak halaman" className="text-sm text-muted">
+        <Link href="/toko" className="underline-offset-4 hover:underline">Toko</Link> / <span aria-current="page">{product.title}</span>
+      </nav>
 
       <div className="grid gap-8 lg:grid-cols-[1.1fr_1fr]">
         <div className="relative self-start overflow-hidden rounded-2xl border border-border shadow-sm lg:sticky lg:top-32">

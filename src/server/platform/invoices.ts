@@ -10,7 +10,7 @@ import { holdEscrow, markEscrowRefunded, refundProductEscrow } from "@/server/pl
 import { conflict, forbidden, notFound, PlatformError } from "@/server/platform/errors";
 import { notify } from "@/server/platform/notify";
 import { getGateway, PAYMENT_METHOD_LABEL, type PaymentInstructions, type PaymentMethod } from "@/server/platform/payments";
-import { consultantName, consultantRecipients } from "@/server/platform/chat";
+import { consultantName, consultantRecipients, openConversation } from "@/server/platform/chat";
 import type { SessionUser } from "@/server/platform/auth";
 
 export type InvoiceStatus = "belum_dibayar" | "dibayar" | "kedaluwarsa" | "dikembalikan" | "dibatalkan";
@@ -50,11 +50,22 @@ function nextNumber(db: DatabaseSync, now: Date): string {
   return `INV-${day}-${String(count + 1).padStart(4, "0")}`;
 }
 
-export function createInvoice(db: DatabaseSync, input: { userId: string; kind: InvoiceKind; refId: string; description: string; amountIdr: number }, now = new Date()): InvoiceView {
+export function createInvoice(
+  db: DatabaseSync,
+  input: { userId: string; kind: InvoiceKind; refId: string; description: string; amountIdr: number; maxExpiresAt?: string | null },
+  now = new Date(),
+): InvoiceView {
   const gateway = getGateway();
   if (!gateway) throw new PlatformError("UNAVAILABLE", "Pembayaran sedang tidak tersedia, jadi pemesanan belum dapat dibuat.");
   const id = newId();
-  const expires = new Date(now.getTime() + platformConfig().BOOKING_PAYMENT_MINUTES * 60000).toISOString();
+  let expiresMs = now.getTime() + platformConfig().BOOKING_PAYMENT_MINUTES * 60000;
+  if (input.maxExpiresAt) {
+    const capMs = new Date(input.maxExpiresAt).getTime();
+    if (Number.isFinite(capMs) && capMs > now.getTime() && capMs < expiresMs) {
+      expiresMs = capMs;
+    }
+  }
+  const expires = new Date(expiresMs).toISOString();
   db.prepare("INSERT INTO invoices (id,number,user_id,kind,ref_id,description,amount_idr,status,gateway,created_at,expires_at) VALUES (?,?,?,?,?,?,?,'belum_dibayar',?,?,?)")
     .run(id, nextNumber(db, now), input.userId, input.kind, input.refId, input.description, input.amountIdr, gateway.name, now.toISOString(), expires);
   return toInvoiceView(row<InvoiceRow>(db.prepare("SELECT * FROM invoices WHERE id=?").get(id))!);
@@ -82,7 +93,14 @@ export function expireStale(now = new Date()): number {
     for (const booking of ignoredBookings) {
       db.prepare("UPDATE bookings SET status='dibatalkan', updated_at=? WHERE id=? AND status='menunggu'").run(stamp, booking.id);
       refundInvoice(db, "booking", booking.id, booking.user_id, "Konsultan tidak menanggapi permintaan sesi sampai waktu jadwal tiba.");
-      audit(null, "booking.timeout_refund", booking.id);
+      notify({
+        userId: booking.user_id,
+        event: "booking.timeout",
+        title: "Permintaan janji dibatalkan otomatis",
+        body: "Konsultan belum menanggapi permintaan sesimu sampai waktu jadwal tiba. Karena kamu belum membayar, tidak ada dana yang terpotong.",
+        link: "/janji",
+      });
+      audit(null, "booking.timeout_cancel", booking.id);
     }
     for (const sub of expiredSubs) {
       db.prepare("UPDATE subscriptions SET status='kedaluwarsa', updated_at=? WHERE id=? AND status='aktif'").run(stamp, sub.id);
@@ -250,9 +268,11 @@ export function markInvoicePaidInternal(found: InvoiceRow, actorId: string | nul
   const table = REF_TABLE[found.kind];
   const ref = row<RefRow>(getDb().prepare(`SELECT id, consultant_id, user_id, contact_name FROM ${table} WHERE id=?`).get(found.ref_id));
   if (!ref) throw notFound("Pemesanan");
+  const isBooking = found.kind === "booking";
+  const nextStatus = isBooking ? "dikonfirmasi" : "menunggu";
   transaction((db) => {
     db.prepare("UPDATE invoices SET status='dibayar', paid_at=? WHERE id=? AND status='belum_dibayar'").run(nowIso(), found.id);
-    db.prepare(`UPDATE ${table} SET status='menunggu', updated_at=? WHERE id=? AND status='menunggu_pembayaran'`).run(nowIso(), found.ref_id);
+    db.prepare(`UPDATE ${table} SET status=?, updated_at=? WHERE id=? AND status='menunggu_pembayaran'`).run(nextStatus, nowIso(), found.ref_id);
     holdEscrow(db, {
       invoiceId: found.id,
       consultantId: ref.consultant_id,
@@ -261,15 +281,26 @@ export function markInvoicePaidInternal(found: InvoiceRow, actorId: string | nul
       refId: found.ref_id,
       amountIdr: found.amount_idr,
     });
+    if (isBooking) openConversation(db, ref);
     audit(actorId, "invoice.paid", found.id, sourceLabel);
   });
   const suffix = sourceLabel === "simulasi" ? " (simulasi)" : "";
-  notify({ userId: found.user_id, event: "invoice.paid", title: "Pembayaran diterima (Dana ditahan Konsulara)", body: `Invoice ${found.number} berhasil dibayar${suffix}. Dana ditahan aman oleh Konsulara sampai sesi/pesanan selesai.`, link: "/janji" });
+  notify({
+    userId: found.user_id,
+    event: "invoice.paid",
+    title: isBooking ? "Pembayaran diterima — Ruang Chat terbuka" : "Pembayaran diterima (Dana ditahan Konsulara)",
+    body: isBooking
+      ? `Invoice ${found.number} berhasil dibayar${suffix}. Sesi terkonfirmasi dan Ruang Chat sudah dibuka di Janji Saya. Dana ditahan aman sampai sesi selesai.`
+      : `Invoice ${found.number} berhasil dibayar${suffix}. Dana ditahan aman oleh Konsulara sampai pesanan selesai.`,
+    link: "/janji",
+  });
   for (const recipient of consultantRecipients(ref.consultant_id)) {
     notify({
-      userId: recipient, event: `${found.kind}.new`, whatsapp: true, link: "/portal-konsultan",
-      title: found.kind === "booking" ? "Permintaan sesi baru" : "Pesanan jasa baru",
-      body: `${ref.contact_name} memesan: ${found.description}. Mohon tanggapi.`,
+      userId: recipient, event: isBooking ? "booking.paid" : "order.new", whatsapp: true, link: "/portal-konsultan",
+      title: isBooking ? "Klien sudah membayar — Ruang Chat terbuka" : "Pesanan jasa baru",
+      body: isBooking
+        ? `${ref.contact_name} telah melunasi ${found.description}. Ruang Chat kini terbuka dan sesi siap dilaksanakan.`
+        : `${ref.contact_name} memesan: ${found.description}. Mohon tanggapi.`,
     });
   }
   void consultantName;

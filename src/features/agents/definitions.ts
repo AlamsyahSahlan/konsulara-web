@@ -46,20 +46,21 @@ export const AGENTS: readonly AgentDefinition[] = [
   {
     id: "marketing",
     name: "PROMA Promosi",
-    role: "Promosi jasa",
+    role: "Promosi jasa (khusus konsultan)",
     responsibilities: [
-      "Menyusun judul, caption Instagram, dan broadcast WhatsApp untuk konsultan",
-      "Tidak membuat testimoni atau janji hasil",
+      "Membantu konsultan terverifikasi menyusun judul, caption Instagram, dan pesan WhatsApp di Portal Konsultan",
+      "Tidak membuat testimoni palsu atau janji hasil usaha",
     ],
     status: "not_implemented",
   },
   {
     id: "document",
     name: "LAPA Laporan",
-    role: "Laporan",
+    role: "Ringkasan sesi & bukti PDF",
     responsibilities: [
-      "Merangkum hasil diagnosa dan percakapan",
-      "Mempertahankan jejak asumsi dan batasan",
+      "Menyusun ringkasan catatan hasil sesi konsultasi 60 menit",
+      "Menyiapkan dokumen tagihan dan kuitansi pembayaran format PDF",
+      "Mempertahankan jejak asumsi dan batasan hasil diagnosa",
     ],
     status: "not_implemented",
   },
@@ -68,8 +69,8 @@ export const AGENTS: readonly AgentDefinition[] = [
     name: "JADI Jadwal",
     role: "Penjadwalan",
     responsibilities: [
-      "Menampilkan slot kosong dan mencegah jadwal bentrok",
-      "Memantau status janji sampai selesai",
+      "Menampilkan slot kosong dan langsung mengunci jam saat janji dikirim agar tidak bentrok",
+      "Membuka kembali jam otomatis bila ditolak, dibatalkan, atau lewat batas bayar 1 jam",
     ],
     status: "not_implemented",
   },

@@ -3,10 +3,12 @@ import { z } from "zod";
 
 import { CATEGORIES, type CategoryId } from "@/features/sinara/categories";
 import { CONSULTANTS, findConsultant, type Consultant } from "@/features/sinara/consultants";
+import { getVerificationChecklist } from "@/features/sinara/verification-checklist";
 import { audit, getDb, nowIso, row, rows, transaction } from "@/server/platform/db";
 import { openPrivateBytes, sealPrivateBytes } from "@/server/platform/crypto-envelope";
 import { conflict, forbidden, invalid, notFound } from "@/server/platform/errors";
 import { stripImageMetadata } from "@/server/platform/image-sanitize";
+import { deleteObject, getObject, isObjectStorageConfigured, putObject } from "@/server/platform/object-storage";
 import { notify } from "@/server/platform/notify";
 import type { SessionUser } from "@/server/platform/auth";
 import { adminReasonSchema, assertAdmin, confirmDeletion, permanentDeleteSchema } from "@/server/platform/admin-policy";
@@ -16,14 +18,14 @@ import { expireStale } from "@/server/platform/invoices";
 export type ConsultantStatus = "pending" | "verified" | "rejected" | "suspended" | "archived";
 
 type ConsultantRow = {
-  id: string; owner_user_id: string; status: ConsultantStatus; name: string; title: string; categories: string; experience_years: number;
+  id: string; owner_user_id: string; owner_phone?: string | null; status: ConsultantStatus; name: string; title: string; categories: string; experience_years: number;
   price_idr: number; city: string; online: number; in_person: number; bio: string; expertise: string; days: string; slots: string;
   credentials_note: string; profile_url: string | null; rejection_reason: string | null; photo_mime: string | null;
   created_at: string; updated_at: string; verified_at: string | null; has_photo?: number; rating?: number | null; review_count?: number;
   archived_at: string | null; archive_reason: string | null;
 };
 
-export type ConsultantDocumentKind = "ktp" | "sertifikat" | "portofolio";
+export type ConsultantDocumentKind = "ktp" | "cv" | "sertifikat" | "portofolio";
 
 export type ConsultantDocumentMeta = {
   id: string;
@@ -45,24 +47,28 @@ export type ConsultantSettings = {
   bankName: string;
   bankAccountNumber: string;
   bankAccountHolder: string;
+  autoPayout: boolean;
 };
 
 export type ConsultantRecord = Consultant & {
-  status: ConsultantStatus; ownerUserId: string; credentialsNote: string; profileUrl: string | null; rejectionReason: string | null;
+  status: ConsultantStatus; ownerUserId: string; ownerPhone?: string | null; credentialsNote: string; profileUrl: string | null; rejectionReason: string | null;
   createdAt: string; updatedAt: string; verifiedAt: string | null;
   archivedAt: string | null; archiveReason: string | null;
   documents?: ConsultantDocumentMeta[];
   legalName?: string;
   identityNumberMasked?: string;
   bankName?: string;
+  bankAccountNumberMasked?: string;
   bankAccountHolder?: string;
+  hasBankAccount?: boolean;
 };
 
 const CATEGORY_IDS = CATEGORIES.map((item) => item.id) as [CategoryId, ...CategoryId[]];
-const SELECT = `SELECT c.*, (c.photo IS NOT NULL) AS has_photo,
+const SELECT = `SELECT c.*, u.phone AS owner_phone, (c.photo IS NOT NULL OR c.photo_storage_key IS NOT NULL) AS has_photo,
   (SELECT AVG(rating) FROM reviews r WHERE r.consultant_id=c.id AND r.hidden=0) AS rating,
   (SELECT COUNT(*) FROM reviews r WHERE r.consultant_id=c.id AND r.hidden=0) AS review_count
-  FROM consultants c`;
+  FROM consultants c
+  LEFT JOIN users u ON u.id=c.owner_user_id`;
 
 const DEFAULT_SETTINGS: ConsultantSettings = {
   acceptingClients: true,
@@ -75,6 +81,7 @@ const DEFAULT_SETTINGS: ConsultantSettings = {
   bankName: "",
   bankAccountNumber: "",
   bankAccountHolder: "",
+  autoPayout: true,
 };
 
 type SettingsRow = {
@@ -88,7 +95,14 @@ type SettingsRow = {
   bank_name: string;
   bank_account_number: string;
   bank_account_holder: string;
+  auto_payout?: number;
 };
+
+function maskBankAccountNumber(value: string): string {
+  const digits = value.replace(/\D/g, "");
+  if (digits.length < 6) return "";
+  return `${digits.slice(0, 2)}${"*".repeat(Math.max(2, digits.length - 6))}${digits.slice(-4)}`;
+}
 
 export function getConsultantSettings(consultantId: string): ConsultantSettings {
   const found = row<SettingsRow>(getDb().prepare("SELECT * FROM consultant_settings WHERE consultant_id=?").get(consultantId));
@@ -104,6 +118,7 @@ export function getConsultantSettings(consultantId: string): ConsultantSettings 
     bankName: found.bank_name,
     bankAccountNumber: found.bank_account_number,
     bankAccountHolder: found.bank_account_holder,
+    autoPayout: (found.auto_payout ?? 1) === 1,
   };
 }
 
@@ -136,26 +151,28 @@ function toRecord(value: ConsultantRow): ConsultantRecord {
     maxDailyBookings: settings.maxDailyBookings,
     intakePrompt: settings.intakePrompt,
     hasVerifiedDocs: documents.length > 0,
-    status: value.archived_at ? "archived" : value.status, ownerUserId: value.owner_user_id, credentialsNote: value.credentials_note, profileUrl: value.profile_url,
+    status: value.archived_at ? "archived" : value.status, ownerUserId: value.owner_user_id, ownerPhone: value.owner_phone ?? null, credentialsNote: value.credentials_note, profileUrl: value.profile_url,
     rejectionReason: value.rejection_reason, createdAt: value.created_at, updatedAt: value.updated_at, verifiedAt: value.verified_at,
     archivedAt: value.archived_at, archiveReason: value.archive_reason,
     documents,
     legalName: settings.legalName,
     identityNumberMasked: settings.identityNumberMasked,
     bankName: settings.bankName,
+    bankAccountNumberMasked: maskBankAccountNumber(settings.bankAccountNumber),
     bankAccountHolder: settings.bankAccountHolder,
+    hasBankAccount: Boolean(settings.bankName.trim() && settings.bankAccountNumber.trim() && settings.bankAccountHolder.trim()),
   };
 }
 
-// Bagian profil yang boleh dilihat publik: tanpa catatan kredensial, dokumen, identitas KTP/rekening, alasan penolakan, atau pemilik.
+// Bagian profil yang boleh dilihat publik: tanpa catatan kredensial, dokumen, identitas KTP/rekening, nomor HP, alasan penolakan, atau pemilik.
 export function toPublic(record: ConsultantRecord): Consultant {
   const {
-    status, ownerUserId, credentialsNote, profileUrl, rejectionReason, createdAt, updatedAt, verifiedAt,
-    archivedAt, archiveReason, documents, legalName, identityNumberMasked, bankName, bankAccountHolder,
+    status, ownerUserId, ownerPhone, credentialsNote, profileUrl, rejectionReason, createdAt, updatedAt, verifiedAt,
+    archivedAt, archiveReason, documents, legalName, identityNumberMasked, bankName, bankAccountNumberMasked, bankAccountHolder, hasBankAccount,
     ...publicPart
   } = record;
-  void status; void ownerUserId; void credentialsNote; void profileUrl; void rejectionReason; void createdAt; void updatedAt; void verifiedAt;
-  void archivedAt; void archiveReason; void documents; void legalName; void identityNumberMasked; void bankName; void bankAccountHolder;
+  void status; void ownerUserId; void ownerPhone; void credentialsNote; void profileUrl; void rejectionReason; void createdAt; void updatedAt; void verifiedAt;
+  void archivedAt; void archiveReason; void documents; void legalName; void identityNumberMasked; void bankName; void bankAccountNumberMasked; void bankAccountHolder; void hasBankAccount;
   return publicPart;
 }
 
@@ -251,26 +268,44 @@ export function sniffImage(bytes: Uint8Array): "image/png" | "image/jpeg" | "ima
   return null;
 }
 
-export function setPhoto(user: SessionUser, bytes: Uint8Array): void {
+export async function setPhoto(user: SessionUser, bytes: Uint8Array): Promise<void> {
+  const record = getByOwner(user.id);
+  if (!record) throw notFound("Profil konsultan");
+  if (record.status === "suspended" || record.status === "archived") throw forbidden("Profil ditangguhkan atau diarsipkan.");
+  if (bytes.length === 0 || bytes.length > MAX_PHOTO_BYTES) throw invalid(`Foto harus berukuran 1 sampai ${MAX_PHOTO_BYTES / 1024} KB.`);
+  const mime = sniffImage(bytes);
+  if (!mime) throw invalid("Foto harus berformat PNG, JPEG, atau WebP.");
+  const cleaned = stripImageMetadata(bytes, mime);
+
+  if (isObjectStorageConfigured()) {
+    const storageKey = `consultant-photos/${record.id}`;
+    await putObject(storageKey, cleaned, mime);
+    transaction((db) => {
+      db.prepare("UPDATE consultants SET photo=NULL, photo_mime=?, photo_storage_key=?, updated_at=? WHERE id=?").run(mime, storageKey, nowIso(), record.id);
+      audit(user.id, "consultant.photo", record.id, "b2");
+    });
+    return;
+  }
+
   transaction((db) => {
-    const record = getByOwner(user.id);
-    if (!record) throw notFound("Profil konsultan");
-    if (record.status === "suspended" || record.status === "archived") throw forbidden("Profil ditangguhkan atau diarsipkan.");
-    if (bytes.length === 0 || bytes.length > MAX_PHOTO_BYTES) throw invalid(`Foto harus berukuran 1 sampai ${MAX_PHOTO_BYTES / 1024} KB.`);
-    const mime = sniffImage(bytes);
-    if (!mime) throw invalid("Foto harus berformat PNG, JPEG, atau WebP.");
-    const cleaned = stripImageMetadata(bytes, mime);
-    db.prepare("UPDATE consultants SET photo=?, photo_mime=?, updated_at=? WHERE id=?").run(cleaned, mime, nowIso(), record.id);
+    db.prepare("UPDATE consultants SET photo=?, photo_mime=?, photo_storage_key=NULL, updated_at=? WHERE id=?").run(cleaned, mime, nowIso(), record.id);
     audit(user.id, "consultant.photo", record.id);
   });
 }
 
-export function getPhoto(id: string, viewer: SessionUser | null): { bytes: Uint8Array; mime: string; isPublic: boolean } | undefined {
-  const found = row<{ photo: Uint8Array | null; photo_mime: string | null; status: string; owner_user_id: string }>(getDb().prepare("SELECT photo, photo_mime, status, owner_user_id FROM consultants WHERE id=?").get(id));
-  if (!found?.photo || !found.photo_mime) return undefined;
+export async function getPhoto(id: string, viewer: SessionUser | null): Promise<{ bytes: Uint8Array; mime: string; isPublic: boolean } | undefined> {
+  const found = row<{ photo: Uint8Array | null; photo_mime: string | null; photo_storage_key: string | null; status: string; owner_user_id: string }>(
+    getDb().prepare("SELECT photo, photo_mime, photo_storage_key, status, owner_user_id FROM consultants WHERE id=?").get(id),
+  );
+  if (!found?.photo_mime || (!found.photo && !found.photo_storage_key)) return undefined;
   const isPublic = resolveBookable(id) !== undefined;
   if (!isPublic && !(viewer && (viewer.role === "admin" || viewer.id === found.owner_user_id))) return undefined;
-  return { bytes: new Uint8Array(found.photo), mime: found.photo_mime, isPublic };
+  if (found.photo_storage_key) {
+    const remote = await getObject(found.photo_storage_key);
+    if (!remote) return undefined;
+    return { bytes: remote, mime: found.photo_mime, isPublic };
+  }
+  return { bytes: new Uint8Array(found.photo!), mime: found.photo_mime, isPublic };
 }
 
 export function listForAdmin(status?: ConsultantStatus): ConsultantRecord[] {
@@ -317,10 +352,9 @@ export function decideConsultant(admin: SessionUser, id: string, input: z.infer<
       if (!(rule.from as readonly ConsultantStatus[]).includes(record.status)) throw conflict(`Status saat ini (${record.status}) tidak dapat diubah dengan tindakan ini.`);
       if (rule.to === "verified" && !db.prepare("SELECT 1 FROM users WHERE id=? AND status='active'").get(record.ownerUserId)) throw conflict("Akun pemilik tidak aktif.");
       if (input.action === "approve") {
-        const hasIdentity = Boolean(record.legalName?.trim() && record.identityNumberMasked?.trim());
-        const hasKtpDoc = Boolean(record.documents?.some((doc) => doc.kind === "ktp"));
-        if (!hasIdentity || !hasKtpDoc) {
-          throw conflict("Konsultan belum melengkapi identitas KTP (nama sesuai KTP & NIK 16 angka) atau belum mengunggah berkas bukti KTP. Minta perbaikan terlebih dahulu.");
+        const checklist = getVerificationChecklist(record);
+        if (!checklist.ready) {
+          throw conflict(`Syarat verifikasi wajib belum lengkap: ${checklist.missing.map((item) => item.label).join("; ")}. Minta konsultan melengkapinya terlebih dahulu.`);
         }
       }
       db.prepare("UPDATE consultants SET status=?, rejection_reason=?, verified_at=CASE WHEN ?='verified' THEN COALESCE(verified_at, ?) ELSE verified_at END, updated_at=? WHERE id=?")
@@ -380,6 +414,7 @@ export const consultantSettingsSchema = z.strictObject({
   bankName: z.string().trim().max(40, "Nama bank maksimal 40 karakter.").default(""),
   bankAccountNumber: z.string().trim().max(30).refine((val) => val === "" || /^\d{6,24}$/.test(val), "Nomor rekening harus 6 sampai 24 angka.").default(""),
   bankAccountHolder: z.string().trim().max(80, "Nama pemilik rekening maksimal 80 karakter.").default(""),
+  autoPayout: z.boolean().default(true),
 }).superRefine((input, ctx) => {
   if (input.bankAccountHolder && input.legalName && input.bankAccountHolder.toLowerCase() !== input.legalName.toLowerCase()) {
     ctx.addIssue({
@@ -415,8 +450,8 @@ export function saveConsultantSettings(user: SessionUser, input: z.infer<typeof 
   transaction((db) => {
     db.prepare(
       `INSERT INTO consultant_settings
-       (consultant_id,accepting_clients,pause_note,blocked_dates,max_daily_bookings,intake_prompt,legal_name,identity_number_masked,bank_name,bank_account_number,bank_account_holder,updated_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+       (consultant_id,accepting_clients,pause_note,blocked_dates,max_daily_bookings,intake_prompt,legal_name,identity_number_masked,bank_name,bank_account_number,bank_account_holder,auto_payout,updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
        ON CONFLICT(consultant_id) DO UPDATE SET
          accepting_clients=excluded.accepting_clients,
          pause_note=excluded.pause_note,
@@ -428,10 +463,11 @@ export function saveConsultantSettings(user: SessionUser, input: z.infer<typeof 
          bank_name=excluded.bank_name,
          bank_account_number=excluded.bank_account_number,
          bank_account_holder=excluded.bank_account_holder,
+         auto_payout=excluded.auto_payout,
          updated_at=excluded.updated_at`,
     ).run(
       own.id, input.acceptingClients ? 1 : 0, input.pauseNote, JSON.stringify(sortedDates), input.maxDailyBookings,
-      input.intakePrompt, input.legalName, maskedNik, input.bankName, input.bankAccountNumber, input.bankAccountHolder, stamp,
+      input.intakePrompt, input.legalName, maskedNik, input.bankName, input.bankAccountNumber, input.bankAccountHolder, input.autoPayout ? 1 : 0, stamp,
     );
     audit(user.id, "consultant.settings", own.id, input.acceptingClients ? "aktif" : "istirahat");
   });
@@ -439,7 +475,7 @@ export function saveConsultantSettings(user: SessionUser, input: z.infer<typeof 
 }
 
 const MAX_DOC_BYTES = 1024 * 1024;
-const MAX_DOCS_PER_CONSULTANT = 5;
+const MAX_DOCS_PER_CONSULTANT = 8;
 
 export function sniffDocument(bytes: Uint8Array): "image/png" | "image/jpeg" | "image/webp" | "application/pdf" | null {
   const image = sniffImage(bytes);
@@ -451,15 +487,15 @@ export function sniffDocument(bytes: Uint8Array): "image/png" | "image/jpeg" | "
 }
 
 export const documentMetaQuerySchema = z.strictObject({
-  kind: z.enum(["ktp", "sertifikat", "portofolio"]),
+  kind: z.enum(["ktp", "cv", "sertifikat", "portofolio"]),
   label: z.string().trim().min(3, "Nama dokumen minimal 3 karakter.").max(80, "Nama dokumen maksimal 80 karakter."),
 });
 
-export function addConsultantDocument(
+export async function addConsultantDocument(
   user: SessionUser,
   meta: z.infer<typeof documentMetaQuerySchema>,
   bytes: Uint8Array,
-): ConsultantDocumentMeta {
+): Promise<ConsultantDocumentMeta> {
   if (user.role !== "konsultan") throw forbidden("Hanya konsultan yang dapat mengunggah bukti verifikasi.");
   const own = getByOwner(user.id);
   if (!own) throw notFound("Simpan profil konsultan terlebih dahulu sebelum mengunggah dokumen.");
@@ -467,52 +503,85 @@ export function addConsultantDocument(
   if (bytes.length === 0 || bytes.length > MAX_DOC_BYTES) throw invalid(`Dokumen harus berukuran 1 KB sampai ${MAX_DOC_BYTES / 1024} KB.`);
   const detectedMime = sniffDocument(bytes);
   if (!detectedMime) throw invalid("Dokumen harus berformat PDF, PNG, JPEG, atau WebP asli.");
+  if (meta.kind === "cv" && detectedMime !== "application/pdf") {
+    throw invalid("Daftar Riwayat Hidup (Curriculum Vitae / CV) wajib berformat PDF.");
+  }
+  const existingCount = Number((getDb().prepare("SELECT COUNT(*) AS n FROM consultant_documents WHERE consultant_id=?").get(own.id) as { n: number }).n);
+  if (existingCount >= MAX_DOCS_PER_CONSULTANT) {
+    throw conflict(`Maksimal ${MAX_DOCS_PER_CONSULTANT} dokumen bukti. Hapus dokumen lama bila ingin mengganti.`);
+  }
   const sealedBytes = sealPrivateBytes(bytes);
   const id = `doc-${crypto.randomUUID()}`;
   const stamp = nowIso();
-  transaction((db) => {
-    const count = Number((db.prepare("SELECT COUNT(*) AS n FROM consultant_documents WHERE consultant_id=?").get(own.id) as { n: number }).n);
-    if (count >= MAX_DOCS_PER_CONSULTANT) {
-      throw conflict(`Maksimal ${MAX_DOCS_PER_CONSULTANT} dokumen bukti. Hapus dokumen lama bila ingin mengganti.`);
-    }
-    db.prepare(
-      "INSERT INTO consultant_documents (id,consultant_id,kind,label,mime,bytes,size_bytes,created_at) VALUES (?,?,?,?,?,?,?,?)",
-    ).run(id, own.id, meta.kind, meta.label, detectedMime, sealedBytes, bytes.length, stamp);
-    audit(user.id, "consultant.document_upload", own.id, `${meta.kind}:${meta.label}`);
-  });
+  const storageKey = isObjectStorageConfigured() ? `consultant-docs/${own.id}/${id}` : null;
+
+  if (storageKey) {
+    await putObject(storageKey, sealedBytes, "application/octet-stream");
+  }
+
+  try {
+    transaction((db) => {
+      const count = Number((db.prepare("SELECT COUNT(*) AS n FROM consultant_documents WHERE consultant_id=?").get(own.id) as { n: number }).n);
+      if (count >= MAX_DOCS_PER_CONSULTANT) {
+        throw conflict(`Maksimal ${MAX_DOCS_PER_CONSULTANT} dokumen bukti. Hapus dokumen lama bila ingin mengganti.`);
+      }
+      db.prepare(
+        "INSERT INTO consultant_documents (id,consultant_id,kind,label,mime,bytes,storage_key,size_bytes,created_at) VALUES (?,?,?,?,?,?,?,?,?)",
+      ).run(id, own.id, meta.kind, meta.label, detectedMime, storageKey ? new Uint8Array(0) : sealedBytes, storageKey, bytes.length, stamp);
+      audit(user.id, "consultant.document_upload", own.id, `${meta.kind}:${meta.label}${storageKey ? ":b2" : ""}`);
+    });
+  } catch (error) {
+    if (storageKey) await deleteObject(storageKey).catch(() => undefined);
+    throw error;
+  }
   return { id, kind: meta.kind, label: meta.label, mime: detectedMime, sizeBytes: bytes.length, createdAt: stamp };
 }
 
-export function getConsultantDocumentFile(
+export async function getConsultantDocumentFile(
   viewer: SessionUser,
   docId: string,
-): { bytes: Uint8Array; mime: string; filename: string } {
-  const found = row<{ id: string; consultant_id: string; kind: string; label: string; mime: string; bytes: Uint8Array }>(
-    getDb().prepare("SELECT id, consultant_id, kind, label, mime, bytes FROM consultant_documents WHERE id=?").get(docId),
+): Promise<{ bytes: Uint8Array; mime: string; filename: string }> {
+  const found = row<{ id: string; consultant_id: string; kind: string; label: string; mime: string; bytes: Uint8Array; storage_key: string | null }>(
+    getDb().prepare("SELECT id, consultant_id, kind, label, mime, bytes, storage_key FROM consultant_documents WHERE id=?").get(docId),
   );
   if (!found) throw notFound("Dokumen");
   const ownerId = getRecord(found.consultant_id)?.ownerUserId;
   if (viewer.role !== "admin" && viewer.id !== ownerId) throw forbidden("Dokumen verifikasi bersifat rahasia untuk pemilik dan Admin.");
   const ext = found.mime === "application/pdf" ? "pdf" : found.mime === "image/png" ? "png" : found.mime === "image/webp" ? "webp" : "jpg";
   const safeName = found.label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || found.kind;
-  const plainBytes = openPrivateBytes(new Uint8Array(found.bytes));
+  const sealedBytes = found.storage_key ? await getObject(found.storage_key) : new Uint8Array(found.bytes);
+  if (!sealedBytes || sealedBytes.length === 0) throw notFound("Berkas dokumen");
+  const plainBytes = openPrivateBytes(sealedBytes);
   return { bytes: plainBytes, mime: found.mime, filename: `${found.kind}-${safeName}.${ext}` };
 }
 
-export function removeConsultantDocument(user: SessionUser, docId: string): void {
+export async function removeConsultantDocument(user: SessionUser, docId: string): Promise<void> {
   const own = getByOwner(user.id);
   if (!own) throw notFound("Profil konsultan");
   if (own.status === "suspended" || own.status === "archived") throw forbidden("Profil ditangguhkan atau diarsipkan.");
+  let deletedKey: string | null = null;
   transaction((db) => {
-    const found = row<{ id: string; label: string }>(
-      db.prepare("SELECT id, label FROM consultant_documents WHERE id=? AND consultant_id=?").get(docId, own.id),
+    const found = row<{ id: string; kind: ConsultantDocumentKind; label: string; storage_key: string | null }>(
+      db.prepare("SELECT id, kind, label, storage_key FROM consultant_documents WHERE id=? AND consultant_id=?").get(docId, own.id),
     );
     if (!found) throw notFound("Dokumen");
     if (own.status === "verified") {
-      const total = Number((db.prepare("SELECT COUNT(*) AS n FROM consultant_documents WHERE consultant_id=?").get(own.id) as { n: number }).n);
-      if (total <= 1) throw conflict("Konsultan terverifikasi harus menyisakan minimal satu dokumen bukti, atau unggah pengganti terlebih dahulu.");
+      if (found.kind === "ktp") {
+        const ktpCount = Number((db.prepare("SELECT COUNT(*) AS n FROM consultant_documents WHERE consultant_id=? AND kind='ktp'").get(own.id) as { n: number }).n);
+        if (ktpCount <= 1) throw conflict("Konsultan terverifikasi harus menyisakan minimal satu dokumen KTP, atau unggah pengganti terlebih dahulu.");
+      } else if (found.kind === "cv") {
+        const cvCount = Number((db.prepare("SELECT COUNT(*) AS n FROM consultant_documents WHERE consultant_id=? AND kind='cv' AND mime='application/pdf'").get(own.id) as { n: number }).n);
+        if (cvCount <= 1) throw conflict("Konsultan terverifikasi harus menyisakan minimal satu Daftar Riwayat Hidup (CV) PDF, atau unggah pengganti terlebih dahulu.");
+      } else {
+        const proofCount = Number((db.prepare("SELECT COUNT(*) AS n FROM consultant_documents WHERE consultant_id=? AND kind IN ('sertifikat','portofolio')").get(own.id) as { n: number }).n);
+        if (proofCount <= 1) throw conflict("Konsultan terverifikasi harus menyisakan minimal satu bukti keahlian (sertifikat/ijazah atau portofolio), atau unggah pengganti terlebih dahulu.");
+      }
     }
+    deletedKey = found.storage_key;
     db.prepare("DELETE FROM consultant_documents WHERE id=?").run(docId);
     audit(user.id, "consultant.document_delete", own.id, found.label);
   });
+  if (deletedKey) {
+    await deleteObject(deletedKey).catch(() => undefined);
+  }
 }

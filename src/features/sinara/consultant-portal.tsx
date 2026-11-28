@@ -12,11 +12,11 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { useAuth } from "@/features/platform/auth-context";
 import { useApi } from "@/features/platform/use-api";
-import { LoginPrompt } from "@/features/platform/require-auth";
 import { ApplicationForm, PhotoUploader } from "@/features/sinara/application-form";
 import { ConsultantBookings } from "@/features/sinara/consultant-bookings";
 import { ConsultantPracticeControls, ConsultantVerificationDocs, ConsultantWalletSection } from "@/features/sinara/consultant-controls";
 import { CONSULTANTS, findConsultant, type Consultant } from "@/features/sinara/consultants";
+import { getVerificationChecklist } from "@/features/sinara/verification-checklist";
 import { PortalOrders } from "@/features/sinara/order-lists";
 import { PortalCommunity } from "@/features/sinara/portal-community";
 import { generatePromo } from "@/features/sinara/promo";
@@ -101,7 +101,7 @@ function RealConsultant({ userName }: { userName: string }) {
     return (
       <div className="space-y-6">
         <Alert tone="info" title="Verifikasi ketat demi melindungi pebisnis dari konsultan palsu">
-          Profil konsultan baru <strong>tidak langsung tampil</strong> di publik. Admin memeriksa kecocokan identitas, bukti pengalaman/sertifikasi, dan tautan profesionalmu terlebih dahulu sebelum profil dapat dipesan. Jika mengubah bidang keahlian atau kredensial di kemudian hari, profil akan diperiksa ulang. Pemalsuan identitas atau laporan merugikan pelanggan akan berujung penangguhan permanen.
+          Profil konsultan baru <strong>tidak langsung tampil</strong> di publik. Setelah menyimpan formulir profil di bawah, lengkapi syarat wajib berikut di halaman ini: <strong>foto profil</strong>, <strong>data &amp; foto Kartu Tanda Penduduk (KTP)</strong>, <strong>Daftar Riwayat Hidup (CV) format PDF</strong>, <strong>minimal 1 bukti keahlian</strong> (sertifikat/ijazah atau portofolio), serta <strong>rekening bank pencairan atas nama KTP</strong>. Lulusan baru boleh mengisi pengalaman 0 tahun, dan tautan LinkedIn bersifat opsional.
         </Alert>
         <ApplicationForm record={null} userName={userName} onSaved={setRecord} />
       </div>
@@ -109,6 +109,7 @@ function RealConsultant({ userName }: { userName: string }) {
   }
 
   const status = STATUS[record.status];
+  const checklist = getVerificationChecklist(record);
   return (
     <div className="space-y-10">
       <Card className="space-y-4">
@@ -119,11 +120,31 @@ function RealConsultant({ userName }: { userName: string }) {
           </div>
           <Badge tone={status.tone}>{status.label}</Badge>
         </div>
-        {record.status === "pending" ? <Alert tone="info" title="Profilmu sedang diperiksa">Kamu mendapat notifikasi begitu admin selesai. Sementara itu kamu dapat menambahkan foto atau mengubah profil.</Alert> : null}
+        {record.status === "pending" ? <Alert tone="info" title="Profilmu sedang diperiksa">Pastikan seluruh syarat wajib di bawah sudah berstatus Lengkap agar admin dapat menyetujui profilmu.</Alert> : null}
         {record.status === "rejected" ? <Alert tone="error" title="Admin meminta perbaikan">{record.rejectionReason ?? "Lengkapi data lalu kirim ulang."} Simpan perubahan untuk mengajukan ulang.</Alert> : null}
         {record.status === "suspended" ? <Alert tone="error" title="Profilmu ditangguhkan">{record.rejectionReason ?? "Hubungi admin untuk penjelasan."}</Alert> : null}
         {record.status === "archived" ? <Alert tone="info" title="Profilmu diarsipkan">{record.archiveReason ?? "Hubungi admin untuk meminta pemulihan."} Riwayat dan ulasan tetap tersimpan.</Alert> : null}
         {record.status === "verified" ? <Alert tone="success" title="Profilmu tampil dan dapat dipesan">Mengubah bidang keahlian atau catatan kredensial memerlukan verifikasi ulang.</Alert> : null}
+        {record.status !== "suspended" && record.status !== "archived" ? (
+          <div className="space-y-2 rounded-lg border border-border bg-surface-muted p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-semibold">Daftar kelengkapan syarat wajib verifikasi</p>
+              <Badge tone={checklist.ready ? "success" : "warning"}>
+                {checklist.ready ? "Semua syarat wajib lengkap" : `${checklist.items.length - checklist.missing.length}/${checklist.items.length} lengkap`}
+              </Badge>
+            </div>
+            <ul className="grid gap-1.5 text-xs sm:grid-cols-2">
+              {checklist.items.map((item) => (
+                <li key={item.key} className={item.done ? "text-success" : "text-muted"}>
+                  {item.done ? "✓" : "○"} {item.label}
+                </li>
+              ))}
+            </ul>
+            <p className="text-xs text-muted">
+              Opsional (tidak wajib): tautan LinkedIn. Jika nomor HP belum diisi, lengkapi di <Link href="/akun" className="font-medium underline underline-offset-4">halaman Akun</Link>.
+            </p>
+          </div>
+        ) : null}
         {record.status !== "suspended" && record.status !== "archived" ? <PhotoUploader record={record} onDone={() => { load(); }} /> : null}
         <div className="flex flex-wrap gap-2">
           {record.status === "verified" ? <Link href={`/konsultan/${record.id}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>Lihat profil publik</Link> : null}
@@ -209,21 +230,18 @@ export function ConsultantPortal() {
   if (loading) return <p role="status" className="text-sm text-muted">Memeriksa sesi masuk...</p>;
   if (!user) {
     return (
-      <div className="space-y-4">
-        <Card className="space-y-3">
-          <h2 className="font-serif text-xl font-semibold">Bergabung sebagai konsultan resmi</h2>
-          <ol className="list-decimal space-y-1.5 pl-5 text-sm text-muted">
-            <li>Daftar akun konsultan, lalu isi bukti keahlian, pendidikan/sertifikasi, dan tautan profesional (seperti LinkedIn atau portofolio).</li>
-            <li><strong>Verifikasi ketat oleh Admin:</strong> profil tidak langsung tampil agar pebisnis aman dari konsultan gadungan. Admin memeriksa kredensialmu sebelum memberi lencana Terverifikasi.</li>
-            <li>Terima permintaan sesi yang sudah dibayar pemesan, konsultasi lewat Ruang Chat, dan bangun reputasi dari ulasan asli pelanggan.</li>
-          </ol>
-          <div className="flex flex-wrap gap-2">
-            <Link href="/daftar?peran=konsultan" className={buttonVariants()}>Daftar sebagai konsultan</Link>
-            <Link href="/masuk?next=%2Fportal-konsultan" className={buttonVariants({ variant: "secondary" })}>Sudah punya akun? Masuk</Link>
-          </div>
-        </Card>
-        <LoginPrompt next="/portal-konsultan" message="Atau masuk dulu bila akunmu sudah terdaftar." />
-      </div>
+      <Card className="space-y-3">
+        <h2 className="font-serif text-xl font-semibold">Bergabung sebagai konsultan resmi</h2>
+        <ol className="list-decimal space-y-1.5 pl-5 text-sm text-muted">
+          <li>Daftar akun konsultan, lalu isi bukti keahlian, pendidikan/sertifikasi, dan tautan profesional (seperti LinkedIn atau portofolio).</li>
+          <li><strong>Verifikasi ketat oleh Admin:</strong> profil tidak langsung tampil agar pebisnis aman dari konsultan gadungan. Admin memeriksa kredensialmu sebelum memberi lencana Terverifikasi.</li>
+          <li>Terima permintaan janji dari pemesan; begitu pemesan membayar dalam 1 jam, Ruang Chat terbuka otomatis untuk sesi 60 menit.</li>
+        </ol>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/daftar?peran=konsultan" className={buttonVariants()}>Daftar sebagai konsultan</Link>
+          <Link href="/masuk?next=%2Fportal-konsultan" className={buttonVariants({ variant: "secondary" })}>Sudah punya akun? Masuk</Link>
+        </div>
+      </Card>
     );
   }
   if (user.role === "admin") return <OperatorMode />;

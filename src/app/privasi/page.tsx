@@ -20,12 +20,12 @@ export default function PrivasiPage() {
       </LegalSection>
 
       <LegalSection id="tersimpan" title="Data yang tersimpan di server">
-        <p>Data berikut disimpan di basis data SQLite pada server yang menjalankan aplikasi, bukan di browser Anda:</p>
+        <p>Data teks disimpan di basis data server (SQLite lokal atau Basis Data Awan Turso), sedangkan berkas foto dan dokumen rahasia disimpan terenkripsi (AES-256-GCM) di penyimpanan objek (Backblaze B2 bila diaktifkan) atau basis data:</p>
         <ul className="list-inside list-disc space-y-1.5">
-          <li><strong>Janji dan pesanan jasa</strong>: nama yang Anda tulis, ringkasan masalah, jadwal, status, dan invoice. Konsultan hanya melihatnya setelah pemesan membayar.</li>
+          <li><strong>Janji dan pesanan jasa</strong>: nama yang Anda tulis, ringkasan masalah, jadwal, status, dan invoice. Konsultan melihat ringkasan permintaan janji untuk menyetujui atau menolak sebelum pemesan membayar.</li>
           <li><strong>Pesan chat</strong> di Ruang Chat. Hanya pemesan dan konsultan terkait yang dapat membacanya. Pesan yang dilaporkan dapat ditinjau admin.</li>
           <li><strong>Pertanyaan dan jawaban komunitas</strong> bersifat publik, termasuk nama tampilan yang Anda pilih. <strong>Ulasan</strong> menampilkan nama yang Anda pakai saat memesan.</li>
-          <li><strong>Profil konsultan</strong>: data profil tampil publik setelah diverifikasi; catatan kredensial dan tautan profil hanya dilihat admin. Foto profil disimpan di basis data.</li>
+          <li><strong>Profil konsultan</strong>: data profil tampil publik setelah diverifikasi; Kartu Tanda Penduduk (KTP), Daftar Riwayat Hidup (CV), bukti keahlian, rekening bank, dan catatan kredensial hanya dilihat admin.</li>
           <li><strong>Notifikasi</strong>, <strong>laporan penyalahgunaan</strong>, dan <strong>catatan audit</strong> tindakan penting (misalnya verifikasi konsultan dan moderasi).</li>
         </ul>
         <p>Administrator server dan admin Konsulara memiliki akses teknis ke basis data ini untuk operasional dan moderasi. Profil yang bertanda &quot;Profil contoh&quot; tidak punya akun; pesanan dan chat untuknya ditangani admin sebagai &quot;Operator Konsulara&quot;.</p>
@@ -44,10 +44,10 @@ export default function PrivasiPage() {
       </LegalSection>
 
       <LegalSection id="chat" title="Chat dengan AI">
-        <p>Chat AI memiliki mode <strong>MOCK</strong> yang berjalan di browser dan tidak mengirim apa pun, serta dua mode AI: <strong>Gemini (AI)</strong> dan <strong>Copilot SDK (AI)</strong>. Bila Gemini diaktifkan pemilik server, mode Gemini menggantikan MOCK. Mode AI hanya dapat dipakai setelah Anda mencentang persetujuan. Pada mode AI, hingga 12 pesan terakhir dari percakapan Anda dikirim ke server aplikasi, lalu diteruskan ke layanan Google Gemini atau GitHub Copilot untuk diproses model AI memakai akun pemilik server.</p>
+        <p>Chat AI memiliki mode <strong>MOCK</strong> yang berjalan di browser dan tidak mengirim apa pun, serta mode <strong>Copilot SDK (AI)</strong>. Mode AI hanya dapat dipakai setelah Anda mencentang persetujuan. Pada mode Copilot, hingga 12 pesan terakhir dari percakapan Anda dikirim ke server aplikasi, lalu diteruskan ke layanan GitHub Copilot untuk diproses model AI memakai akun pemilik server.</p>
         <ul className="list-inside list-disc space-y-1.5">
           <li>Aplikasi tidak menyimpan isi percakapan dengan AI di basis data. Log server mencatat metadata permintaan seperti waktu dan status, bukan isi pesan.</li>
-          <li>Kebijakan Google atau GitHub berlaku untuk data yang dikirim ke layanan tersebut. Pada Gemini Free Tier, Google dapat memakai data untuk meningkatkan layanannya.</li>
+          <li>Kebijakan GitHub berlaku untuk data yang dikirim ke layanan Copilot.</li>
           <li>Pesan yang mengarah pada keinginan menyakiti diri dijawab lokal dan tidak dikirim ke model.</li>
         </ul>
         <p>Chat dengan konsultan manusia di Ruang Chat berbeda dari chat dengan AI dan tidak melewati layanan AI.</p>
@@ -62,8 +62,7 @@ export default function PrivasiPage() {
           <li>Ubah nama dan nomor HP di halaman <strong>Akun Saya</strong>, dan ganti kata sandi kapan saja (perangkat lain otomatis keluar).</li>
           <li><strong>Hapus akun</strong> di halaman Akun Saya memerlukan kata sandi dan penyelesaian atau pembatalan seluruh transaksi aktif. Nama, email, nomor HP, dan alamat pengiriman dianonimkan, semua sesi masuk dicabut, serta profil konsultan diarsipkan. Catatan transaksi, janji, dan konten yang sudah dipublikasikan tetap tersimpan tanpa identitas akun Anda agar pihak lain tidak kehilangan riwayat.</li>
           <li>Admin dapat menangguhkan atau mengarsipkan profil dengan alasan tercatat, tanpa menghapus riwayat konsultasi dan bukti transaksi.</li>
-          <li>Versi lama prototipe menyimpan data demo di browser (localStorage). Data itu tidak lagi dipakai; Anda dapat menghapusnya lewat pengaturan data situs di browser.</li>
-          <li>Fitur pemulihan kata sandi lewat email belum tersedia. Hubungi admin bila Anda kehilangan akses.</li>
+          <li>Pemulihan kata sandi mandiri tersedia di halaman <strong>Lupa Kata Sandi</strong> memakai kode 6 angka berbatas waktu.</li>
         </ul>
       </LegalSection>
 

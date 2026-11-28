@@ -182,7 +182,7 @@ export function ConsultantDirectory({ initialCategory = "all" }: { initialCatego
               <h2 id="pilih-bidang" className="font-serif text-2xl font-bold sm:text-3xl">Pilih bidang konsultasi</h2>
               <p className="mt-1 text-sm text-muted">Mulai dari masalah yang sedang kamu hadapi. Klik lagi untuk melihat semua bidang.</p>
             </div>
-            <Link href="/cek-masalah" className="inline-flex items-center gap-1 text-sm font-bold text-brand hover:underline">
+            <Link href="/cek-masalah" className="inline-flex items-center gap-1 text-sm font-bold text-brand hover:underline lg:hidden">
               Belum tahu bidangnya? Cek Masalah <ChevronRight aria-hidden className="size-4" />
             </Link>
           </div>

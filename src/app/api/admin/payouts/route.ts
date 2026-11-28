@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { listPayoutsForAdmin } from "@/server/platform/escrow";
+import { listPayoutsForAdmin, processScheduledAutoPayouts } from "@/server/platform/escrow";
 import { handle, requireUser } from "@/server/platform/http";
 
 const querySchema = z.strictObject({
@@ -12,4 +12,10 @@ export async function GET(request: Request) {
     const { status } = context.query(querySchema);
     return { payouts: listPayoutsForAdmin(requireUser(context), status) };
   });
+}
+
+export async function POST(request: Request) {
+  return handle(request, { access: "admin", mutate: true }, (context) => ({
+    batch: processScheduledAutoPayouts(requireUser(context)),
+  }));
 }

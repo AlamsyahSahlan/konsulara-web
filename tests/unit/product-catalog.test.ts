@@ -15,6 +15,7 @@ import { GET as portalProducts, POST as portalProductCreate } from "@/app/api/po
 import { PUT as portalProductUpdate } from "@/app/api/portal/products/[id]/route";
 import { POST as portalDigitalUpload } from "@/app/api/portal/products/[id]/files/route";
 import { PUT as saveConsultant } from "@/app/api/consultants/me/route";
+import { PUT as saveConsultantPhoto } from "@/app/api/consultants/me/photo/route";
 import { PUT as saveSettings } from "@/app/api/consultants/me/settings/route";
 import { POST as uploadDoc } from "@/app/api/consultants/me/documents/route";
 import { POST as adminDecideConsultant } from "@/app/api/admin/consultants/[id]/route";
@@ -279,18 +280,21 @@ describe("buku digital unggahan dan toko konsultan terverifikasi", () => {
   it("konsultan terverifikasi mengajukan modul digital, dikurasi admin, dan menerima bagi hasil 90% saat terjual", async () => {
     const admin = await adminClient();
     const author = new TestClient();
-    expect((await author.call(register, "POST", "/api/auth/register", { name: "Rina Penulis", email: uniqueEmail("penulis"), password: PASSWORD, role: "konsultan" })).status).toBe(201);
+    expect((await author.call(register, "POST", "/api/auth/register", { name: "Rina Penulis", email: uniqueEmail("penulis"), phone: "081234567890", password: PASSWORD, role: "konsultan" })).status).toBe(201);
     const saved = await author.call(saveConsultant, "PUT", "/api/consultants/me", {
       name: "Rina Penulis", title: "Konsultan Keuangan", categories: ["keuangan"], experienceYears: 5, priceIdr: 150000,
       city: "Jakarta", online: true, inPerson: false, bio: "Membantu UMKM menyusun pembukuan sederhana dan pajak usaha.",
       expertise: ["Pembukuan"], days: [1, 2, 3], slots: ["09:00"], credentialsNote: "Akuntan beregister pengalaman 5 tahun.",
     });
     const consultantId = saved.json.consultant.id as string;
+    await author.call(saveConsultantPhoto, "PUT", "/api/consultants/me/photo", undefined, {}, { raw: PNG as unknown as BodyInit, contentType: "image/png" });
     await author.call(saveSettings, "PUT", "/api/consultants/me/settings", {
       acceptingClients: true, pauseNote: "", blockedDates: [], maxDailyBookings: 4, intakePrompt: "",
       legalName: "Rina Penulis", identityNumber: "3171010101920002", bankName: "BRI", bankAccountNumber: "0987654321", bankAccountHolder: "Rina Penulis",
     });
     await author.call(uploadDoc, "POST", "/api/consultants/me/documents?kind=ktp&label=KTP", undefined, {}, { raw: PNG as unknown as BodyInit, contentType: "image/png" });
+    await author.call(uploadDoc, "POST", "/api/consultants/me/documents?kind=cv&label=CV+Rina", undefined, {}, { raw: PDF_SAMPLE as unknown as BodyInit, contentType: "application/pdf" });
+    await author.call(uploadDoc, "POST", "/api/consultants/me/documents?kind=sertifikat&label=Sertifikat+Rina", undefined, {}, { raw: PDF_SAMPLE as unknown as BodyInit, contentType: "application/pdf" });
     expect((await admin.call(adminDecideConsultant, "POST", `/api/admin/consultants/${consultantId}`, { action: "approve" }, { id: consultantId })).status).toBe(200);
 
     const created = await author.call(portalProductCreate, "POST", "/api/portal/products", {

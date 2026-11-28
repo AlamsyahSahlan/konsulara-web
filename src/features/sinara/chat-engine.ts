@@ -58,13 +58,7 @@ export function greeting(): AgentMessage {
   };
 }
 
-export function greetingAI(provider: "copilot" | "gemini" = "copilot"): AgentMessage {
-  if (provider === "gemini") {
-    return {
-      text: "Halo! Aku CHIKA, asisten AI Konsulara lewat Gemini. Tanya apa saja: masalah usaha, ide bisnis, bantuan menulis, atau hal lain. Kalau soal masalah usaha, aku juga akan menyarankan konsultan manusia yang cocok.",
-      quickReplies: complaintReplies(),
-    };
-  }
+export function greetingAI(): AgentMessage {
   return {
     text: "Halo! Aku Agen Chat Konsulara, didukung model AI lewat Copilot SDK. Ceritakan masalah bisnismu dengan bahasamu sendiri. Aku akan mengenali bidang masalahnya dan menyarankan konsultan manusia yang cocok. Jawabanku hipotesis awal, bukan pengganti konsultan.",
     quickReplies: complaintReplies(),

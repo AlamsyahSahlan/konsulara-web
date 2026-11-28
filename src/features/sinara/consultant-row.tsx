@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { findCategory, type CategoryId } from "@/features/sinara/categories";
 import { consultantPhoto, profileHref } from "@/features/sinara/consultant-card";
-import { formatRupiah, type Consultant } from "@/features/sinara/consultants";
+import { formatRupiah, SESSION_DURATION_MINUTES, type Consultant } from "@/features/sinara/consultants";
 import { PortraitIllustration } from "@/features/sinara/portrait";
 
 const DAY_NAME = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"] as const;
@@ -105,7 +105,7 @@ export function ConsultantRow({ consultant, category }: { consultant: Consultant
 
         <div className="flex shrink-0 flex-row items-end justify-between gap-3 border-t border-border pt-4 lg:w-44 lg:flex-col lg:items-stretch lg:justify-between lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
           <div className="lg:text-right">
-            <p className="text-xs uppercase tracking-wide text-muted">Tarif per sesi</p>
+            <p className="text-xs uppercase tracking-wide text-muted">Tarif per sesi ({SESSION_DURATION_MINUTES} menit)</p>
             <p className="font-serif text-2xl font-bold text-brand">{formatRupiah(consultant.priceIdr)}</p>
           </div>
           <div className="flex flex-col gap-2">

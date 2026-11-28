@@ -16,7 +16,7 @@ import { GET as getSettings, PUT as saveSettings } from "@/app/api/consultants/m
 import { GET as listDocs, POST as uploadDoc } from "@/app/api/consultants/me/documents/route";
 import { DELETE as deleteDoc, GET as downloadDoc } from "@/app/api/consultants/me/documents/[docId]/route";
 import { GET as getWallet, POST as requestPayout } from "@/app/api/portal/wallet/route";
-import { GET as adminPayouts } from "@/app/api/admin/payouts/route";
+import { GET as adminPayouts, POST as adminRunAutoPayouts } from "@/app/api/admin/payouts/route";
 import { POST as adminDecidePayout } from "@/app/api/admin/payouts/[id]/route";
 import { POST as midtransWebhook } from "@/app/api/webhooks/midtrans/route";
 import { POST as postDeliverable } from "@/app/api/orders/[id]/deliverables/route";
@@ -72,11 +72,13 @@ withFreshPlatform();
 const CATEGORY = CATEGORIES[0].id;
 const OTHER_CATEGORY = CATEGORIES[1].id;
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 1, 2, 3, 4]);
+const PDF_DOC = new TextEncoder().encode("%PDF-1.4\n1 0 obj<<>>endobj\n");
 
 async function signup(role: "pebisnis" | "konsultan", name = "Budi Contoh") {
   const client = new TestClient();
   const email = uniqueEmail(role);
-  const result = await client.call(register, "POST", "/api/auth/register", { name, email, password: PASSWORD, role });
+  const body = { name, email, password: PASSWORD, role, ...(role === "konsultan" ? { phone: "081234567890" } : {}) };
+  const result = await client.call(register, "POST", "/api/auth/register", body);
   expect(result.status).toBe(201);
   return { client, email, id: result.json.user.id as string };
 }
@@ -94,14 +96,23 @@ const application = (overrides: Record<string, unknown> = {}) => ({
   credentialsNote: "Praktisi keuangan sembilan tahun, pernah mendampingi seratus lebih UMKM.", ...overrides,
 });
 
-async function attachKtpVerification(client: TestClient, legalName = "Sari Konsultan") {
+async function attachKtpVerification(client: TestClient, legalName = "Sari Konsultan", options: { autoPayout?: boolean; skipPhoto?: boolean } = {}) {
   const settings = await client.call(saveSettings, "PUT", "/api/consultants/me/settings", {
     acceptingClients: true, pauseNote: "", blockedDates: [], maxDailyBookings: 8, intakePrompt: "",
-    legalName, identityNumber: "3273010101900001", bankName: "", bankAccountNumber: "", bankAccountHolder: "",
+    legalName, identityNumber: "3273010101900001", bankName: "BCA", bankAccountNumber: "1234567890", bankAccountHolder: legalName,
+    autoPayout: options.autoPayout ?? true,
   });
   expect(settings.status).toBe(200);
-  const uploaded = await client.call(uploadDoc, "POST", "/api/consultants/me/documents?kind=ktp&label=KTP+Asli", undefined, {}, { raw: PNG as unknown as BodyInit, contentType: "image/png" });
-  expect(uploaded.status).toBe(201);
+  if (!options.skipPhoto) {
+    const photoRes = await client.call(putPhoto, "PUT", "/api/consultants/me/photo", undefined, {}, { raw: PNG as unknown as BodyInit, contentType: "image/png" });
+    expect(photoRes.status).toBe(200);
+  }
+  const uploadedKtp = await client.call(uploadDoc, "POST", "/api/consultants/me/documents?kind=ktp&label=KTP+Asli", undefined, {}, { raw: PNG as unknown as BodyInit, contentType: "image/png" });
+  expect(uploadedKtp.status).toBe(201);
+  const uploadedCv = await client.call(uploadDoc, "POST", "/api/consultants/me/documents?kind=cv&label=CV+Konsultan", undefined, {}, { raw: PDF_DOC as unknown as BodyInit, contentType: "application/pdf" });
+  expect(uploadedCv.status).toBe(201);
+  const uploadedProof = await client.call(uploadDoc, "POST", "/api/consultants/me/documents?kind=sertifikat&label=Sertifikat+Keahlian", undefined, {}, { raw: PDF_DOC as unknown as BodyInit, contentType: "application/pdf" });
+  expect(uploadedProof.status).toBe(201);
 }
 
 async function verifiedConsultant(admin: TestClient, name = "Sari Konsultan") {
@@ -201,7 +212,7 @@ describe("konsultan sungguhan", () => {
     const anon = new TestClient();
     expect((await anon.call(consultantPhoto, "GET", `/api/consultants/${id}/photo`, undefined, { id })).status).toBe(404);
     expect((await owner.client.call(consultantPhoto, "GET", `/api/consultants/${id}/photo`, undefined, { id })).headers.get("content-type")).toBe("image/png");
-    await attachKtpVerification(owner.client);
+    await attachKtpVerification(owner.client, "Sari Konsultan", { skipPhoto: true });
     await admin.call(adminDecideConsultant, "POST", `/api/admin/consultants/${id}`, { action: "approve" }, { id });
     const publicPhoto = await anon.call(consultantPhoto, "GET", `/api/consultants/${id}/photo`, undefined, { id });
     expect(publicPhoto.status).toBe(200);
@@ -222,19 +233,32 @@ describe("pemesanan, pembayaran simulasi, chat, dan ulasan", () => {
     const created = await buyer.client.call(bookingCreate, "POST", "/api/bookings", bookingBody(consultant.consultantId, slot));
     expect(created.status).toBe(201);
     const booking = created.json.booking;
-    expect(booking.status).toBe("menunggu_pembayaran");
-    expect(booking.invoice.status).toBe("belum_dibayar");
-    expect(booking.invoice.number).toMatch(/^INV-\d{8}-\d{4}$/);
+    expect(booking.status).toBe("menunggu");
+    expect(booking.invoice).toBeNull();
 
-    // konsultan belum melihat sesi yang belum dibayar
-    expect((await consultant.client.call(portalBookings, "GET", "/api/portal/bookings")).json.bookings).toHaveLength(0);
+    // konsultan langsung melihat permintaan baru dan harus menyetujui dulu sebelum tagihan terbit
+    const incoming = (await consultant.client.call(portalBookings, "GET", "/api/portal/bookings")).json.bookings;
+    expect(incoming).toHaveLength(1);
+    expect(incoming[0].status).toBe("menunggu");
+    expect((await consultant.client.call(notificationsGet, "GET", "/api/notifications")).json.notifications.some((item: { event: string }) => item.event === "booking.new")).toBe(true);
     expect((await buyer.client.call(bookingAction, "POST", `/api/bookings/${booking.id}/action`, { action: "confirm" }, { id: booking.id })).status).toBe(403);
 
-    const invoiceId = booking.invoice.id as string;
     const stranger = await signup("pebisnis", "Orang Lain");
+    expect((await stranger.client.call(bookingGet, "GET", `/api/bookings/${booking.id}`, undefined, { id: booking.id })).status).toBe(403);
+    expect((await stranger.client.call(bookingAction, "POST", `/api/bookings/${booking.id}/action`, { action: "confirm" }, { id: booking.id })).status).toBe(403);
+
+    const accepted = await consultant.client.call(bookingAction, "POST", `/api/bookings/${booking.id}/action`, { action: "confirm" }, { id: booking.id });
+    expect(accepted.json.booking.status).toBe("menunggu_pembayaran");
+    expect(accepted.json.booking.invoice.status).toBe("belum_dibayar");
+    expect(accepted.json.booking.invoice.number).toMatch(/^INV-\d{8}-\d{4}$/);
+    const windowMinutes = (new Date(accepted.json.booking.invoice.expiresAt).getTime() - new Date(accepted.json.booking.invoice.createdAt).getTime()) / 60000;
+    expect(windowMinutes).toBeGreaterThan(55);
+    expect(windowMinutes).toBeLessThanOrEqual(60.5);
+    expect(accepted.json.booking.conversationId).toBeNull();
+
+    const invoiceId = accepted.json.booking.invoice.id as string;
     expect((await stranger.client.call(invoiceGet, "GET", `/api/invoices/${invoiceId}`, undefined, { id: invoiceId })).status).toBe(403);
     expect((await stranger.client.call(invoiceSimulate, "POST", `/api/invoices/${invoiceId}/simulate-paid`, {}, { id: invoiceId })).status).toBe(403);
-    expect((await stranger.client.call(bookingGet, "GET", `/api/bookings/${booking.id}`, undefined, { id: booking.id })).status).toBe(403);
 
     const pay = await buyer.client.call(invoicePay, "POST", `/api/invoices/${invoiceId}/pay`, { method: "qris" }, { id: invoiceId });
     expect(pay.json.instructions.simulated).toBe(true);
@@ -242,13 +266,8 @@ describe("pemesanan, pembayaran simulasi, chat, dan ulasan", () => {
     expect((await buyer.client.call(invoiceSimulate, "POST", `/api/invoices/${invoiceId}/simulate-paid`, {}, { id: invoiceId })).json.invoice.status).toBe("dibayar");
     expect((await buyer.client.call(invoiceSimulate, "POST", `/api/invoices/${invoiceId}/simulate-paid`, {}, { id: invoiceId })).status).toBe(409);
 
-    const incoming = (await consultant.client.call(portalBookings, "GET", "/api/portal/bookings")).json.bookings;
-    expect(incoming).toHaveLength(1);
-    expect(incoming[0].status).toBe("menunggu");
-    expect((await consultant.client.call(notificationsGet, "GET", "/api/notifications")).json.notifications.some((item: { event: string }) => item.event === "booking.new")).toBe(true);
-
-    expect((await stranger.client.call(bookingAction, "POST", `/api/bookings/${booking.id}/action`, { action: "confirm" }, { id: booking.id })).status).toBe(403);
-    const confirmed = await consultant.client.call(bookingAction, "POST", `/api/bookings/${booking.id}/action`, { action: "confirm" }, { id: booking.id });
+    // setelah dibayar, status langsung dikonfirmasi dan ruang chat terbuka otomatis
+    const confirmed = await buyer.client.call(bookingGet, "GET", `/api/bookings/${booking.id}`, undefined, { id: booking.id });
     expect(confirmed.json.booking.status).toBe("dikonfirmasi");
     const conversationId = confirmed.json.booking.conversationId as string;
     expect(conversationId).toBeTruthy();
@@ -316,55 +335,65 @@ describe("pemesanan, pembayaran simulasi, chat, dan ulasan", () => {
     expect((await buyer.client.call(bookingCreate, "POST", "/api/bookings", bookingBody(saved.json.consultant.id, slot))).status).toBe(404);
   });
 
-  it("kebijakan pengembalian dana: penuh sebelum konfirmasi, tidak ada jika pebisnis batal setelahnya", async () => {
+  it("kebijakan pembatalan dan pengembalian dana: konsultan tolak tanpa tagihan, batal sebelum bayar lepas slot, batal sepihak setelah bayar tidak kembali, batal konsultan kembali penuh", async () => {
     const admin = await adminClient();
     const consultant = await verifiedConsultant(admin);
     const buyer = await signup("pebisnis");
-    const pay = async (slotIndex: number) => {
+    const bookAndPay = async (slotIndex: number) => {
       const created = await buyer.client.call(bookingCreate, "POST", "/api/bookings", bookingBody(consultant.consultantId, firstSlot(consultant.consultantId, undefined, undefined, slotIndex)));
-      const invoiceId = created.json.booking.invoice.id as string;
+      const id = created.json.booking.id as string;
+      const accepted = await consultant.client.call(bookingAction, "POST", `/api/bookings/${id}/action`, { action: "confirm" }, { id });
+      const invoiceId = accepted.json.booking.invoice.id as string;
       await buyer.client.call(invoicePay, "POST", `/api/invoices/${invoiceId}/pay`, { method: "transfer" }, { id: invoiceId });
       await buyer.client.call(invoiceSimulate, "POST", `/api/invoices/${invoiceId}/simulate-paid`, {}, { id: invoiceId });
-      return { id: created.json.booking.id as string, invoiceId };
+      return { id, invoiceId };
     };
     const invoiceStatus = async (invoiceId: string) => (await buyer.client.call(invoiceGet, "GET", `/api/invoices/${invoiceId}`, undefined, { id: invoiceId })).json.invoice.status;
 
-    const early = await pay(0);
-    const cancelled = await buyer.client.call(bookingAction, "POST", `/api/bookings/${early.id}/action`, { action: "cancel" }, { id: early.id });
+    // 1. Konsultan menyetujui lalu klien batal sebelum bayar -> tagihan dibatalkan, tanpa pengembalian dana
+    const earlyReq = await buyer.client.call(bookingCreate, "POST", "/api/bookings", bookingBody(consultant.consultantId, firstSlot(consultant.consultantId, undefined, undefined, 0)));
+    const earlyAccepted = await consultant.client.call(bookingAction, "POST", `/api/bookings/${earlyReq.json.booking.id}/action`, { action: "confirm" }, { id: earlyReq.json.booking.id });
+    const cancelled = await buyer.client.call(bookingAction, "POST", `/api/bookings/${earlyReq.json.booking.id}/action`, { action: "cancel" }, { id: earlyReq.json.booking.id });
     expect(cancelled.json.booking.status).toBe("dibatalkan");
-    expect(await invoiceStatus(early.invoiceId)).toBe("dikembalikan");
+    expect(await invoiceStatus(earlyAccepted.json.booking.invoice.id)).toBe("dibatalkan");
 
-    const late = await pay(1);
-    await consultant.client.call(bookingAction, "POST", `/api/bookings/${late.id}/action`, { action: "confirm" }, { id: late.id });
+    // 2. Klien sudah bayar (dikonfirmasi) lalu batal sepihak -> pembayaran tidak dikembalikan
+    const late = await bookAndPay(1);
     await buyer.client.call(bookingAction, "POST", `/api/bookings/${late.id}/action`, { action: "cancel" }, { id: late.id });
     expect(await invoiceStatus(late.invoiceId)).toBe("dibayar");
 
-    const rejected = await pay(2);
-    expect((await consultant.client.call(bookingAction, "POST", `/api/bookings/${rejected.id}/action`, { action: "reject" }, { id: rejected.id })).status).toBe(422);
-    await consultant.client.call(bookingAction, "POST", `/api/bookings/${rejected.id}/action`, { action: "reject", reason: "Jadwal bentrok mendadak" }, { id: rejected.id });
-    expect(await invoiceStatus(rejected.invoiceId)).toBe("dikembalikan");
+    // 3. Konsultan menolak permintaan baru -> tidak ada invoice yang terbit dan tidak ada uang terpotong
+    const rejectedReq = await buyer.client.call(bookingCreate, "POST", "/api/bookings", bookingBody(consultant.consultantId, firstSlot(consultant.consultantId, undefined, undefined, 2)));
+    const rejectedId = rejectedReq.json.booking.id as string;
+    expect((await consultant.client.call(bookingAction, "POST", `/api/bookings/${rejectedId}/action`, { action: "reject" }, { id: rejectedId })).status).toBe(422);
+    const rejectedDone = await consultant.client.call(bookingAction, "POST", `/api/bookings/${rejectedId}/action`, { action: "reject", reason: "Jadwal bentrok mendadak" }, { id: rejectedId });
+    expect(rejectedDone.json.booking.status).toBe("ditolak");
+    expect(rejectedDone.json.booking.invoice).toBeNull();
 
-    const byConsultant = await pay(3);
-    await consultant.client.call(bookingAction, "POST", `/api/bookings/${byConsultant.id}/action`, { action: "confirm" }, { id: byConsultant.id });
+    // 4. Konsultan membatalkan sesi yang sudah dibayar -> dana dikembalikan penuh
+    const byConsultant = await bookAndPay(3);
     await consultant.client.call(bookingAction, "POST", `/api/bookings/${byConsultant.id}/action`, { action: "cancel", reason: "Sakit mendadak" }, { id: byConsultant.id });
     expect(await invoiceStatus(byConsultant.invoiceId)).toBe("dikembalikan");
     expect((await buyer.client.call(bookingsList, "GET", "/api/bookings")).json.bookings).toHaveLength(4);
   });
 
-  it("pesanan yang tidak dibayar kedaluwarsa dan jadwalnya dilepas", async () => {
+  it("pesanan yang tidak dibayar dalam 30 menit setelah disetujui konsultan kedaluwarsa dan jadwalnya dilepas", async () => {
     const admin = await adminClient();
     const consultant = await verifiedConsultant(admin);
     const buyer = await signup("pebisnis");
     const user = findUserById(buyer.id)!;
     const slot = firstSlot(consultant.consultantId);
-    const past = new Date(Date.now() - 2 * 3600 * 1000);
-    const view = createBooking(user, bookingBody(consultant.consultantId, slot) as Parameters<typeof createBooking>[1], past);
-    expect(view.status).toBe("menunggu_pembayaran");
+    const view = createBooking(user, bookingBody(consultant.consultantId, slot) as Parameters<typeof createBooking>[1]);
+    expect(view.status).toBe("menunggu");
+    const approved = await consultant.client.call(bookingAction, "POST", `/api/bookings/${view.id}/action`, { action: "confirm" }, { id: view.id });
+    expect(approved.json.booking.status).toBe("menunggu_pembayaran");
+    const invoiceId = approved.json.booking.invoice.id as string;
+    getDb().prepare("UPDATE invoices SET expires_at='2000-01-01T00:00:00.000Z' WHERE id=?").run(invoiceId);
     expect(expireStale()).toBeGreaterThan(0);
     const listed = (await buyer.client.call(bookingsList, "GET", "/api/bookings")).json.bookings;
     expect(listed[0].status).toBe("kedaluwarsa");
     expect(listed[0].invoice.status).toBe("kedaluwarsa");
-    expect((await buyer.client.call(invoicePay, "POST", `/api/invoices/${view.invoice!.id}/pay`, { method: "qris" }, { id: view.invoice!.id })).status).toBe(409);
+    expect((await buyer.client.call(invoicePay, "POST", `/api/invoices/${invoiceId}/pay`, { method: "qris" }, { id: invoiceId })).status).toBe(409);
     expect((await buyer.client.call(bookingCreate, "POST", "/api/bookings", bookingBody(consultant.consultantId, slot))).status).toBe(201);
   });
 
@@ -377,12 +406,14 @@ describe("pemesanan, pembayaran simulasi, chat, dan ulasan", () => {
     const created = await buyer.client.call(bookingCreate, "POST", "/api/bookings", bookingBody(demo.id, slot, { categoryId: demo.categories[0] }));
     expect(created.status).toBe(201);
     const id = created.json.booking.id as string;
-    const invoiceId = created.json.booking.invoice.id as string;
-    await buyer.client.call(invoicePay, "POST", `/api/invoices/${invoiceId}/pay`, { method: "ewallet" }, { id: invoiceId });
-    await buyer.client.call(invoiceSimulate, "POST", `/api/invoices/${invoiceId}/simulate-paid`, {}, { id: invoiceId });
     expect((await other.client.call(bookingAction, "POST", `/api/bookings/${id}/action`, { action: "confirm" }, { id })).status).toBe(403);
     expect((await admin.call(portalBookings, "GET", `/api/portal/bookings?consultantId=${demo.id}`)).json.bookings).toHaveLength(1);
-    const confirmed = await admin.call(bookingAction, "POST", `/api/bookings/${id}/action`, { action: "confirm" }, { id });
+    const approved = await admin.call(bookingAction, "POST", `/api/bookings/${id}/action`, { action: "confirm" }, { id });
+    expect(approved.json.booking.status).toBe("menunggu_pembayaran");
+    const invoiceId = approved.json.booking.invoice.id as string;
+    await buyer.client.call(invoicePay, "POST", `/api/invoices/${invoiceId}/pay`, { method: "ewallet" }, { id: invoiceId });
+    await buyer.client.call(invoiceSimulate, "POST", `/api/invoices/${invoiceId}/simulate-paid`, {}, { id: invoiceId });
+    const confirmed = await admin.call(bookingGet, "GET", `/api/bookings/${id}`, undefined, { id });
     expect(confirmed.json.booking.status).toBe("dikonfirmasi");
     const conversationId = confirmed.json.booking.conversationId as string;
     const reply = await admin.call(messagePost, "POST", `/api/conversations/${conversationId}/messages`, { text: "Halo, ini operator Konsulara." }, { id: conversationId });
@@ -428,10 +459,10 @@ describe("notifikasi", () => {
     const consultant = await verifiedConsultant(admin);
     const buyer = await signup("pebisnis");
     const created = await buyer.client.call(bookingCreate, "POST", "/api/bookings", bookingBody(consultant.consultantId, firstSlot(consultant.consultantId)));
-    const invoiceId = created.json.booking.invoice.id as string;
+    const approved = await consultant.client.call(bookingAction, "POST", `/api/bookings/${created.json.booking.id}/action`, { action: "confirm" }, { id: created.json.booking.id });
+    const invoiceId = approved.json.booking.invoice.id as string;
     await buyer.client.call(invoicePay, "POST", `/api/invoices/${invoiceId}/pay`, { method: "qris" }, { id: invoiceId });
     await buyer.client.call(invoiceSimulate, "POST", `/api/invoices/${invoiceId}/simulate-paid`, {}, { id: invoiceId });
-    await consultant.client.call(bookingAction, "POST", `/api/bookings/${created.json.booking.id}/action`, { action: "confirm" }, { id: created.json.booking.id });
 
     const mine = await buyer.client.call(notificationsGet, "GET", "/api/notifications");
     const inapp = mine.json.notifications.filter((item: { channel: string }) => item.channel === "inapp");
@@ -525,10 +556,11 @@ describe("laporan penyalahgunaan dan moderasi", () => {
     const buyer = await signup("pebisnis");
     const stranger = await signup("pebisnis", "Orang Lain");
     const created = await buyer.client.call(bookingCreate, "POST", "/api/bookings", bookingBody(consultant.consultantId, firstSlot(consultant.consultantId)));
-    const invoiceId = created.json.booking.invoice.id as string;
+    const approved = await consultant.client.call(bookingAction, "POST", `/api/bookings/${created.json.booking.id}/action`, { action: "confirm" }, { id: created.json.booking.id });
+    const invoiceId = approved.json.booking.invoice.id as string;
     await buyer.client.call(invoicePay, "POST", `/api/invoices/${invoiceId}/pay`, { method: "qris" }, { id: invoiceId });
     await buyer.client.call(invoiceSimulate, "POST", `/api/invoices/${invoiceId}/simulate-paid`, {}, { id: invoiceId });
-    const confirmed = await consultant.client.call(bookingAction, "POST", `/api/bookings/${created.json.booking.id}/action`, { action: "confirm" }, { id: created.json.booking.id });
+    const confirmed = await buyer.client.call(bookingGet, "GET", `/api/bookings/${created.json.booking.id}`, undefined, { id: created.json.booking.id });
     const conversationId = confirmed.json.booking.conversationId as string;
     const sent = await consultant.client.call(messagePost, "POST", `/api/conversations/${conversationId}/messages`, { text: "Transfer dulu ke rekening pribadi saya." }, { id: conversationId });
     const report = { targetType: "message", targetId: String(sent.json.message.id), reason: "Meminta pembayaran di luar platform." };
@@ -608,15 +640,17 @@ describe("perlindungan anti-konsultan palsu, escrow, dan pengaturan praktik kons
     const created = await buyer.client.call(bookingCreate, "POST", "/api/bookings", bookingBody(consultant.consultantId, slot, { channel: "video" }));
     expect(created.status).toBe(201);
     const bookingId = created.json.booking.id as string;
-    const invoiceId = created.json.booking.invoice.id as string;
-    await buyer.client.call(invoicePay, "POST", `/api/invoices/${invoiceId}/pay`, { method: "qris" }, { id: invoiceId });
-    await buyer.client.call(invoiceSimulate, "POST", `/api/invoices/${invoiceId}/simulate-paid`, {}, { id: invoiceId });
 
-    // Konfirmasi dengan tautan video
-    const confirmed = await consultant.client.call(bookingAction, "POST", `/api/bookings/${bookingId}/action`, {
+    // Konsultan menyetujui dulu dengan tautan video -> baru invoice diterbitkan dan dibayar
+    const accepted = await consultant.client.call(bookingAction, "POST", `/api/bookings/${bookingId}/action`, {
       action: "confirm",
       meetingInfo: "https://meet.google.com/contoh-sesi",
     }, { id: bookingId });
+    const invoiceId = accepted.json.booking.invoice.id as string;
+    expect(accepted.json.booking.invoice.description).toContain("60 menit");
+    await buyer.client.call(invoicePay, "POST", `/api/invoices/${invoiceId}/pay`, { method: "qris" }, { id: invoiceId });
+    await buyer.client.call(invoiceSimulate, "POST", `/api/invoices/${invoiceId}/simulate-paid`, {}, { id: invoiceId });
+    const confirmed = await buyer.client.call(bookingGet, "GET", `/api/bookings/${bookingId}`, undefined, { id: bookingId });
     expect(confirmed.json.booking.meetingInfo).toBe("https://meet.google.com/contoh-sesi");
     expect(confirmed.json.booking.escrow.status).toBe("ditahan");
 
@@ -635,18 +669,18 @@ describe("perlindungan anti-konsultan palsu, escrow, dan pengaturan praktik kons
     const walletBefore = (await consultant.client.call(getWallet, "GET", "/api/portal/wallet")).json.wallet;
     expect(walletBefore.graceIdr).toBe(150000);
     expect(walletBefore.availableIdr).toBe(0);
-    expect((await consultant.client.call(requestPayout, "POST", "/api/portal/wallet", {})).status).toBe(422);
 
     // Nama pemilik rekening berbeda dari nama KTP wajib ditolak
     const mismatch = await consultant.client.call(saveSettings, "PUT", "/api/consultants/me/settings", {
       acceptingClients: true, pauseNote: "", blockedDates: [], maxDailyBookings: 4, intakePrompt: "",
-      legalName: "Sari Dewi", identityNumber: "3273010101900001", bankName: "BCA", bankAccountNumber: "1234567890", bankAccountHolder: "Orang Lain",
+      legalName: "Sari Dewi", identityNumber: "3273010101900001", bankName: "BCA", bankAccountNumber: "1234567890", bankAccountHolder: "Orang Lain", autoPayout: false,
     });
     expect(mismatch.status).toBe(422);
 
+    // Uji mode manual dulu agar dapat menguji penolakan & persetujuan Admin pada kasus bermasalah
     const validSettings = await consultant.client.call(saveSettings, "PUT", "/api/consultants/me/settings", {
       acceptingClients: true, pauseNote: "", blockedDates: [], maxDailyBookings: 4, intakePrompt: "Siapkan laporan 3 bulan terakhir.",
-      legalName: "Sari Dewi", identityNumber: "3273010101900001", bankName: "BCA", bankAccountNumber: "1234567890", bankAccountHolder: "Sari Dewi",
+      legalName: "Sari Dewi", identityNumber: "3273010101900001", bankName: "BCA", bankAccountNumber: "1234567890", bankAccountHolder: "Sari Dewi", autoPayout: false,
     });
     expect(validSettings.status).toBe(200);
     expect(validSettings.json.settings.identityNumberMasked).toBe("3273********0001");
@@ -654,13 +688,14 @@ describe("perlindungan anti-konsultan palsu, escrow, dan pengaturan praktik kons
     // Sebelum pelanggan konfirmasi (dan belum 24 jam), pencairan masih ditolak
     expect((await consultant.client.call(requestPayout, "POST", "/api/portal/wallet", {})).status).toBe(409);
 
-    // Pelanggan mengonfirmasi selesai -> dana siap cair dan diajukan pencairan (masuk status diproses menunggu transfer Admin)
+    // Pelanggan mengonfirmasi selesai -> dana siap cair dan diajukan pencairan (mode manual -> menunggu pemeriksaan Admin)
     const released = await buyer.client.call(bookingAction, "POST", `/api/bookings/${bookingId}/action`, { action: "confirm_complete" }, { id: bookingId });
     expect(released.json.booking.escrow.status).toBe("siap_cair");
     const paidOut = await consultant.client.call(requestPayout, "POST", "/api/portal/wallet", {});
     expect(paidOut.status).toBe(200);
     expect(paidOut.json.payout.amountIdr).toBe(150000);
     expect(paidOut.json.payout.status).toBe("diproses");
+    expect(paidOut.json.payout.payoutMode).toBe("manual");
     expect(paidOut.json.wallet.withdrawnIdr).toBe(150000);
     expect(paidOut.json.wallet.pendingPayoutIdr).toBe(150000);
     expect(paidOut.json.wallet.availableIdr).toBe(0);
@@ -688,6 +723,67 @@ describe("perlindungan anti-konsultan palsu, escrow, dan pengaturan praktik kons
     expect((await consultant.client.call(getWallet, "GET", "/api/portal/wallet")).json.wallet.transferredPayoutIdr).toBe(150000);
   });
 
+  it("mendukung CV format PDF, pendaftar lulusan baru (0 tahun tanpa LinkedIn), dan pencairan otomatis terjadwal", async () => {
+    const admin = await adminClient();
+    const freshGrad = await signup("konsultan", "Raka Lulusan Baru");
+    const saved = await freshGrad.client.call(saveConsultant, "PUT", "/api/consultants/me", application({
+      name: "Raka Lulusan Baru",
+      experienceYears: 0,
+      profileUrl: "",
+      credentialsNote: "Lulusan S1 Manajemen 2026, sertifikat pelatihan pemasaran digital dan proyek UMKM kampus.",
+    }));
+    expect(saved.status).toBe(200);
+    const id = saved.json.consultant.id as string;
+
+    // CV berformat PNG wajib ditolak; hanya PDF yang diterima
+    const badCv = await freshGrad.client.call(uploadDoc, "POST", "/api/consultants/me/documents?kind=cv&label=CV+Raka", undefined, {}, { raw: PNG as unknown as BodyInit, contentType: "image/png" });
+    expect(badCv.status).toBe(422);
+    expect(badCv.json.error.message).toContain("PDF");
+
+    // Belum lengkap (belum foto, KTP, CV PDF, bukti keahlian, rekening) -> admin tidak bisa menyetujui
+    expect((await admin.call(adminDecideConsultant, "POST", `/api/admin/consultants/${id}`, { action: "approve" }, { id })).status).toBe(409);
+
+    // Lengkapi seluruh syarat wajib (termasuk CV PDF dan portofolio proyek kuliah) tanpa LinkedIn -> berhasil disetujui
+    await freshGrad.client.call(putPhoto, "PUT", "/api/consultants/me/photo", undefined, {}, { raw: PNG as unknown as BodyInit, contentType: "image/png" });
+    await freshGrad.client.call(saveSettings, "PUT", "/api/consultants/me/settings", {
+      acceptingClients: true, pauseNote: "", blockedDates: [], maxDailyBookings: 4, intakePrompt: "",
+      legalName: "Raka Lulusan Baru", identityNumber: "3273010101040002", bankName: "BCA", bankAccountNumber: "1234567890", bankAccountHolder: "Raka Lulusan Baru", autoPayout: true,
+    });
+    expect((await freshGrad.client.call(uploadDoc, "POST", "/api/consultants/me/documents?kind=ktp&label=KTP+Raka", undefined, {}, { raw: PNG as unknown as BodyInit, contentType: "image/png" })).status).toBe(201);
+    expect((await freshGrad.client.call(uploadDoc, "POST", "/api/consultants/me/documents?kind=cv&label=CV+Raka", undefined, {}, { raw: PDF_BYTES as unknown as BodyInit, contentType: "application/pdf" })).status).toBe(201);
+    expect((await freshGrad.client.call(uploadDoc, "POST", "/api/consultants/me/documents?kind=portofolio&label=Proyek+Kampus", undefined, {}, { raw: PDF_BYTES as unknown as BodyInit, contentType: "application/pdf" })).status).toBe(201);
+
+    const approved = await admin.call(adminDecideConsultant, "POST", `/api/admin/consultants/${id}`, { action: "approve" }, { id });
+    expect(approved.status).toBe(200);
+    expect(approved.json.consultant.status).toBe("verified");
+
+    // Buat sesi -> konsultan setuju -> bayar -> selesaikan -> konfirmasi klien -> langsung cair otomatis ke rekening konsultan
+    const buyer = await signup("pebisnis", "Klien Raka");
+    const slot = firstSlot(id);
+    const created = await buyer.client.call(bookingCreate, "POST", "/api/bookings", bookingBody(id, slot));
+    const bookingId = created.json.booking.id as string;
+    const accepted = await freshGrad.client.call(bookingAction, "POST", `/api/bookings/${bookingId}/action`, { action: "confirm" }, { id: bookingId });
+    const invoiceId = accepted.json.booking.invoice.id as string;
+    await buyer.client.call(invoicePay, "POST", `/api/invoices/${invoiceId}/pay`, { method: "qris" }, { id: invoiceId });
+    await buyer.client.call(invoiceSimulate, "POST", `/api/invoices/${invoiceId}/simulate-paid`, {}, { id: invoiceId });
+    await freshGrad.client.call(bookingAction, "POST", `/api/bookings/${bookingId}/action`, {
+      action: "complete", summaryNote: "Sudah diberikan rencana promosi media sosial mingguan dan daftar harga.",
+    }, { id: bookingId });
+    await buyer.client.call(bookingAction, "POST", `/api/bookings/${bookingId}/action`, { action: "confirm_complete" }, { id: bookingId });
+
+    // Begitu klien konfirmasi selesai, dana langsung dicairkan otomatis tanpa menunggu klik manual
+    const walletAfter = (await freshGrad.client.call(getWallet, "GET", "/api/portal/wallet")).json.wallet;
+    expect(walletAfter.availableIdr).toBe(0);
+    expect(walletAfter.transferredPayoutIdr).toBe(150000);
+    expect(walletAfter.payouts[0].status).toBe("terkirim");
+    expect(walletAfter.payouts[0].payoutMode).toBe("otomatis");
+
+    // Batch admin tetap aman bila dijalankan saat tidak ada saldo tersisa
+    const batch = await admin.call(adminRunAutoPayouts, "POST", "/api/admin/payouts");
+    expect(batch.status).toBe(200);
+    expect(batch.json.batch.processed).toBe(0);
+  });
+
   it("mendukung komplain sengketa pelanggan, keputusan refund admin, dan pengembalian otomatis saat konsultan nakal ditangguhkan lewat laporan", async () => {
     const admin = await adminClient();
     const rogue = await verifiedConsultant(admin, "Konsultan Bermasalah");
@@ -696,9 +792,9 @@ describe("perlindungan anti-konsultan palsu, escrow, dan pengaturan praktik kons
     // Kasus 1: Pelanggan mengajukan sengketa, dana dibekukan, lalu Admin mengembalikan dana
     const s1 = firstSlot(rogue.consultantId, undefined, undefined, 0);
     const b1 = (await buyer.client.call(bookingCreate, "POST", "/api/bookings", bookingBody(rogue.consultantId, s1))).json.booking;
-    await buyer.client.call(invoicePay, "POST", `/api/invoices/${b1.invoice.id}/pay`, { method: "qris" }, { id: b1.invoice.id });
-    await buyer.client.call(invoiceSimulate, "POST", `/api/invoices/${b1.invoice.id}/simulate-paid`, {}, { id: b1.invoice.id });
-    await rogue.client.call(bookingAction, "POST", `/api/bookings/${b1.id}/action`, { action: "confirm" }, { id: b1.id });
+    const b1Accepted = (await rogue.client.call(bookingAction, "POST", `/api/bookings/${b1.id}/action`, { action: "confirm" }, { id: b1.id })).json.booking;
+    await buyer.client.call(invoicePay, "POST", `/api/invoices/${b1Accepted.invoice.id}/pay`, { method: "qris" }, { id: b1Accepted.invoice.id });
+    await buyer.client.call(invoiceSimulate, "POST", `/api/invoices/${b1Accepted.invoice.id}/simulate-paid`, {}, { id: b1Accepted.invoice.id });
     await rogue.client.call(bookingAction, "POST", `/api/bookings/${b1.id}/action`, {
       action: "complete",
       summaryNote: "Catatan asal-asalan tanpa konsultasi yang benar.",
@@ -720,8 +816,9 @@ describe("perlindungan anti-konsultan palsu, escrow, dan pengaturan praktik kons
     // Kasus 2: Sesi aktif dibatalkan & dikembalikan otomatis saat laporan konsultan ditindak hide_and_suspend
     const s2 = firstSlot(rogue.consultantId, undefined, undefined, 1);
     const b2 = (await buyer.client.call(bookingCreate, "POST", "/api/bookings", bookingBody(rogue.consultantId, s2))).json.booking;
-    await buyer.client.call(invoicePay, "POST", `/api/invoices/${b2.invoice.id}/pay`, { method: "qris" }, { id: b2.invoice.id });
-    await buyer.client.call(invoiceSimulate, "POST", `/api/invoices/${b2.invoice.id}/simulate-paid`, {}, { id: b2.invoice.id });
+    const b2Accepted = (await rogue.client.call(bookingAction, "POST", `/api/bookings/${b2.id}/action`, { action: "confirm" }, { id: b2.id })).json.booking;
+    await buyer.client.call(invoicePay, "POST", `/api/invoices/${b2Accepted.invoice.id}/pay`, { method: "qris" }, { id: b2Accepted.invoice.id });
+    await buyer.client.call(invoiceSimulate, "POST", `/api/invoices/${b2Accepted.invoice.id}/simulate-paid`, {}, { id: b2Accepted.invoice.id });
 
     const openReports = (await admin.call(adminReports, "GET", "/api/admin/reports?status=open")).json.reports;
     expect(openReports.length).toBeGreaterThan(0);
@@ -747,14 +844,18 @@ describe("perlindungan anti-konsultan palsu, escrow, dan pengaturan praktik kons
     );
     expect(uploaded.status).toBe(201);
     const docId = uploaded.json.document.id as string;
-    const allDocs = (await consultant.client.call(listDocs, "GET", "/api/consultants/me/documents")).json.documents as { id: string }[];
-    expect(allDocs).toHaveLength(2);
+    const allDocs = (await consultant.client.call(listDocs, "GET", "/api/consultants/me/documents")).json.documents as { id: string; kind: string }[];
+    expect(allDocs).toHaveLength(4);
     expect((await buyer.client.call(downloadDoc, "GET", `/api/consultants/me/documents/${docId}`, undefined, { docId })).status).toBe(403);
     expect((await admin.call(downloadDoc, "GET", `/api/consultants/me/documents/${docId}`, undefined, { docId })).status).toBe(200);
-    // Dokumen tambahan boleh dihapus, tetapi dokumen bukti terakhir tidak boleh dihapus oleh konsultan terverifikasi
+    // Dokumen tambahan boleh dihapus, tetapi KTP terakhir dan CV PDF terakhir tidak boleh dihapus oleh konsultan terverifikasi
     expect((await consultant.client.call(deleteDoc, "DELETE", `/api/consultants/me/documents/${docId}`, undefined, { docId })).status).toBe(200);
-    const remainingId = allDocs.find((item) => item.id !== docId)!.id;
-    expect((await consultant.client.call(deleteDoc, "DELETE", `/api/consultants/me/documents/${remainingId}`, undefined, { docId: remainingId })).status).toBe(409);
+    const ktpDoc = allDocs.find((item) => item.kind === "ktp")!;
+    const cvDoc = allDocs.find((item) => item.kind === "cv")!;
+    const lastProofDoc = allDocs.find((item) => item.kind === "sertifikat" && item.id !== docId)!;
+    expect((await consultant.client.call(deleteDoc, "DELETE", `/api/consultants/me/documents/${ktpDoc.id}`, undefined, { docId: ktpDoc.id })).status).toBe(409);
+    expect((await consultant.client.call(deleteDoc, "DELETE", `/api/consultants/me/documents/${cvDoc.id}`, undefined, { docId: cvDoc.id })).status).toBe(409);
+    expect((await consultant.client.call(deleteDoc, "DELETE", `/api/consultants/me/documents/${lastProofDoc.id}`, undefined, { docId: lastProofDoc.id })).status).toBe(409);
 
     // Mode cuti menolak pesanan baru, lalu dibuka kembali dengan kuota maksimal 1 sesi per hari
     const slotA = firstSlot(consultant.consultantId, undefined, undefined, 0);
@@ -779,10 +880,7 @@ describe("perlindungan anti-konsultan palsu, escrow, dan pengaturan praktik kons
     expect(booked.status).toBe(201);
     expect((await buyer.client.call(bookingCreate, "POST", "/api/bookings", bookingBody(consultant.consultantId, slotSameDay))).status).toBe(422);
 
-    // Bayar lalu uji usulan jadwal baru (reschedule)
-    const invId = booked.json.booking.invoice.id as string;
-    await buyer.client.call(invoicePay, "POST", `/api/invoices/${invId}/pay`, { method: "qris" }, { id: invId });
-    await buyer.client.call(invoiceSimulate, "POST", `/api/invoices/${invId}/simulate-paid`, {}, { id: invId });
+    // Uji usulan jadwal baru (reschedule) sebelum bayar -> klien setuju -> invoice terbit -> bayar -> terkonfirmasi
     const targetSlot = firstSlot(consultant.consultantId, undefined, undefined, 7);
     const proposed = await consultant.client.call(bookingAction, "POST", `/api/bookings/${booked.json.booking.id}/action`, {
       action: "propose_reschedule",
@@ -795,9 +893,13 @@ describe("perlindungan anti-konsultan palsu, escrow, dan pengaturan praktik kons
     const accepted = await buyer.client.call(bookingAction, "POST", `/api/bookings/${booked.json.booking.id}/action`, {
       action: "accept_reschedule",
     }, { id: booked.json.booking.id });
-    expect(accepted.json.booking.status).toBe("dikonfirmasi");
+    expect(accepted.json.booking.status).toBe("menunggu_pembayaran");
     expect(accepted.json.booking.date).toBe(targetSlot.date);
     expect(accepted.json.booking.proposedSchedule).toBeNull();
+    const invId = accepted.json.booking.invoice.id as string;
+    await buyer.client.call(invoicePay, "POST", `/api/invoices/${invId}/pay`, { method: "qris" }, { id: invId });
+    await buyer.client.call(invoiceSimulate, "POST", `/api/invoices/${invId}/simulate-paid`, {}, { id: invId });
+    expect((await buyer.client.call(bookingGet, "GET", `/api/bookings/${booked.json.booking.id}`, undefined, { id: booked.json.booking.id })).json.booking.status).toBe("dikonfirmasi");
 
     // Lampiran hasil kerja pada pesanan jasa
     const serviceOrder = (await buyer.client.call(orderCreate, "POST", "/api/orders", {

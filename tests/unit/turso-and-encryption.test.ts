@@ -10,19 +10,22 @@ import { POST as register } from "@/app/api/auth/register/route";
 import { POST as login } from "@/app/api/auth/login/route";
 import { GET as me } from "@/app/api/auth/me/route";
 import { PUT as saveProfile } from "@/app/api/consultants/me/route";
+import { PUT as savePhoto } from "@/app/api/consultants/me/photo/route";
 import { PUT as saveSettings } from "@/app/api/consultants/me/settings/route";
 import { POST as uploadDoc } from "@/app/api/consultants/me/documents/route";
-import { GET as downloadDoc } from "@/app/api/consultants/me/documents/[docId]/route";
+import { GET as downloadDoc, DELETE as deleteDoc } from "@/app/api/consultants/me/documents/[docId]/route";
+import { GET as publicPhoto } from "@/app/api/consultants/[id]/photo/route";
 import { POST as decideConsultant } from "@/app/api/admin/consultants/[id]/route";
 import { parseServerEnv } from "@/config/env";
 import { clientIp } from "@/server/http/rate-limit";
 import { isEncryptedEnvelope, openPrivateBytes, sealPrivateBytes } from "@/server/platform/crypto-envelope";
-import { closeDb } from "@/server/platform/db";
+import { closeDb, getDb } from "@/server/platform/db";
 import { decodeTursoValue, encodeTursoArg } from "@/server/platform/turso-client";
 import { isAllowedOrigin, isSecureRequest } from "@/server/tasks/http";
 import { ADMIN, PASSWORD, TestClient, uniqueEmail } from "./platform-fixture";
 
 const SAMPLE_KTP_PDF = new TextEncoder().encode("%PDF-1.4\nRAHASIA-NIK-3273010101900001\n%%EOF");
+const SAMPLE_PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 1, 2, 3, 4]);
 
 function createMockTursoFetch(remoteDb: DatabaseSync) {
   return vi.fn(async (_input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -121,7 +124,7 @@ describe("enkripsi AES-256-GCM, sinkronisasi awan Turso, dan kompatibilitas Verc
       const consultant = new TestClient();
       const email = uniqueEmail("turso-konsultan");
       expect((await consultant.call(register, "POST", "/api/auth/register", {
-        name: "Dewi Konsultan", email, password: PASSWORD, role: "konsultan",
+        name: "Dewi Konsultan", email, phone: "081234567890", password: PASSWORD, role: "konsultan",
       })).status).toBe(201);
 
       const saved = await consultant.call(saveProfile, "PUT", "/api/consultants/me", {
@@ -132,6 +135,8 @@ describe("enkripsi AES-256-GCM, sinkronisasi awan Turso, dan kompatibilitas Verc
       });
       expect(saved.status).toBe(200);
       const consultantId = saved.json.consultant.id as string;
+
+      expect((await consultant.call(savePhoto, "PUT", "/api/consultants/me/photo", undefined, {}, { raw: SAMPLE_PNG as unknown as BodyInit, contentType: "image/png" })).status).toBe(200);
 
       expect((await consultant.call(saveSettings, "PUT", "/api/consultants/me/settings", {
         acceptingClients: true, pauseNote: "", blockedDates: [], maxDailyBookings: 4, intakePrompt: "",
@@ -144,6 +149,8 @@ describe("enkripsi AES-256-GCM, sinkronisasi awan Turso, dan kompatibilitas Verc
       );
       expect(uploaded.status).toBe(201);
       const docId = uploaded.json.document.id as string;
+      expect((await consultant.call(uploadDoc, "POST", "/api/consultants/me/documents?kind=cv&label=CV+Dewi", undefined, {}, { raw: SAMPLE_KTP_PDF as unknown as BodyInit, contentType: "application/pdf" })).status).toBe(201);
+      expect((await consultant.call(uploadDoc, "POST", "/api/consultants/me/documents?kind=sertifikat&label=Sertifikat+Dewi", undefined, {}, { raw: SAMPLE_KTP_PDF as unknown as BodyInit, contentType: "application/pdf" })).status).toBe(201);
 
       // Pastikan di basis data awan Turso, berkas KTP tersimpan TERENKRIPSI (bukan PDF polos)
       const remoteDoc = remoteDb.prepare("SELECT bytes FROM consultant_documents WHERE id=?").get(docId) as { bytes: Uint8Array };
@@ -195,5 +202,95 @@ describe("enkripsi AES-256-GCM, sinkronisasi awan Turso, dan kompatibilitas Verc
     expect(isSecureRequest(req, vercelEnv)).toBe(true);
     expect(clientIp(req, vercelEnv)).toBe("203.0.113.42");
     expect(parseServerEnv({ VERCEL: "1" }).ANALYSIS_STORAGE).toBe("server-memory-demo");
+  });
+
+  it("menyimpan foto profil & dokumen terenkripsi ke Backblaze B2 dan hanya mencatat alamat berkas di basis data", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "konsulara-b2-"));
+    const savedEnv: Record<string, string | undefined> = {};
+    const envKeys = ["PLATFORM_DATA_DIR", "B2_ENDPOINT", "B2_BUCKET", "B2_KEY_ID", "B2_APPLICATION_KEY", "DATA_ENCRYPTION_KEY", "ADMIN_EMAIL", "ADMIN_PASSWORD"];
+    for (const k of envKeys) savedEnv[k] = process.env[k];
+    const objects = new Map<string, Uint8Array>();
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      const auth = new Headers(init?.headers).get("authorization") ?? "";
+      expect(auth).toContain("AWS4-HMAC-SHA256 Credential=b2-key-uji-123/");
+      expect(auth).toContain("/us-west-004/s3/aws4_request");
+      if (method === "PUT") {
+        const body = init?.body instanceof Uint8Array ? init.body : new Uint8Array(await new Response(init?.body).arrayBuffer());
+        objects.set(url, body);
+        return new Response(null, { status: 200 });
+      }
+      if (method === "GET") {
+        const stored = objects.get(url);
+        return stored ? new Response(stored as BodyInit, { status: 200 }) : new Response(null, { status: 404 });
+      }
+      if (method === "DELETE") {
+        objects.delete(url);
+        return new Response(null, { status: 204 });
+      }
+      return new Response(null, { status: 405 });
+    }) as typeof fetch;
+
+    try {
+      process.env.PLATFORM_DATA_DIR = dir;
+      process.env.B2_ENDPOINT = "https://s3.us-west-004.backblazeb2.com";
+      process.env.B2_BUCKET = "konsulara-files";
+      process.env.B2_KEY_ID = "b2-key-uji-123";
+      process.env.B2_APPLICATION_KEY = "b2-secret-application-key-123456";
+      process.env.DATA_ENCRYPTION_KEY = "kunci-enkripsi-b2-konsulara-2026";
+      process.env.ADMIN_EMAIL = ADMIN.email;
+      process.env.ADMIN_PASSWORD = ADMIN.password;
+      closeDb();
+
+      const consultant = new TestClient();
+      expect((await consultant.call(register, "POST", "/api/auth/register", {
+        name: "Budi B2", email: uniqueEmail("b2"), phone: "081234567890", password: PASSWORD, role: "konsultan",
+      })).status).toBe(201);
+      const saved = await consultant.call(saveProfile, "PUT", "/api/consultants/me", {
+        name: "Budi B2", title: "Konsultan Pemasaran", categories: ["pemasaran"], experienceYears: 2,
+        priceIdr: 100000, city: "Makassar", online: true, inPerson: false,
+        bio: "Membantu usaha kecil menyusun promosi online yang tepat sasaran dan terukur.",
+        expertise: ["Promosi"], days: [1, 2], slots: ["19:00"], credentialsNote: "Pengalaman 2 tahun mengelola pemasaran usaha kecil.",
+      });
+      const consultantId = saved.json.consultant.id as string;
+
+      // Foto profil masuk ke Backblaze B2, DB hanya menyimpan photo_storage_key (kolom photo NULL)
+      expect((await consultant.call(savePhoto, "PUT", "/api/consultants/me/photo", undefined, {}, { raw: SAMPLE_PNG as unknown as BodyInit, contentType: "image/png" })).status).toBe(200);
+      const photoRow = getDb().prepare("SELECT photo, photo_storage_key FROM consultants WHERE id=?").get(consultantId) as { photo: Uint8Array | null; photo_storage_key: string | null };
+      expect(photoRow.photo).toBeNull();
+      expect(photoRow.photo_storage_key).toBe(`consultant-photos/${consultantId}`);
+      const fetchedPhoto = await consultant.call(publicPhoto, "GET", `/api/consultants/${consultantId}/photo`, undefined, { id: consultantId });
+      expect(fetchedPhoto.status).toBe(200);
+      expect(fetchedPhoto.headers.get("content-type")).toBe("image/png");
+
+      // Dokumen CV PDF terenkripsi masuk ke Backblaze B2, DB hanya menyimpan storage_key (bytes kosong)
+      const upDoc = await consultant.call(uploadDoc, "POST", "/api/consultants/me/documents?kind=cv&label=CV+Budi", undefined, {}, { raw: SAMPLE_KTP_PDF as unknown as BodyInit, contentType: "application/pdf" });
+      expect(upDoc.status).toBe(201);
+      const docId = upDoc.json.document.id as string;
+      const docRow = getDb().prepare("SELECT bytes, storage_key FROM consultant_documents WHERE id=?").get(docId) as { bytes: Uint8Array; storage_key: string | null };
+      expect(docRow.bytes.length).toBe(0);
+      expect(docRow.storage_key).toBe(`consultant-docs/${consultantId}/${docId}`);
+      const storedUrl = `https://s3.us-west-004.backblazeb2.com/konsulara-files/consultant-docs/${consultantId}/${docId}`;
+      expect(isEncryptedEnvelope(objects.get(storedUrl)!)).toBe(true);
+
+      // Saat diunduh, berkas diambil dari B2 dan didekripsi kembali persis seperti aslinya
+      const dl = await consultant.call(downloadDoc, "GET", `/api/consultants/me/documents/${docId}`, undefined, { docId });
+      expect(dl.status).toBe(200);
+      expect(String(dl.json)).toContain("RAHASIA-NIK-3273010101900001");
+
+      // Saat dokumen dihapus, objek di Backblaze B2 ikut terhapus
+      expect((await consultant.call(deleteDoc, "DELETE", `/api/consultants/me/documents/${docId}`, undefined, { docId })).status).toBe(200);
+      expect(objects.has(storedUrl)).toBe(false);
+    } finally {
+      closeDb();
+      globalThis.fetch = originalFetch;
+      for (const k of envKeys) {
+        if (savedEnv[k] === undefined) delete process.env[k];
+        else process.env[k] = savedEnv[k];
+      }
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

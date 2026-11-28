@@ -15,6 +15,7 @@ import { formatDateTime } from "@/features/platform/format";
 import { useApi } from "@/features/platform/use-api";
 import { findCategory } from "@/features/sinara/categories";
 import { formatRupiah } from "@/features/sinara/consultants";
+import { getVerificationChecklist } from "@/features/sinara/verification-checklist";
 import type { ConsultantRecord, ConsultantStatus } from "@/server/platform/consultants";
 import type { DemoConsultantSettings } from "@/server/platform/demo-consultants";
 
@@ -34,7 +35,8 @@ function ConsultantRow({ record, onDone }: { record: ConsultantRecord; onDone: (
   const [purpose, setPurpose] = useState("test");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const ktpReady = Boolean(record.legalName?.trim() && record.identityNumberMasked?.trim() && record.documents?.some((doc) => doc.kind === "ktp"));
+  const checklist = getVerificationChecklist(record);
+  const readyToApprove = checklist.ready;
   async function approve() {
     setBusy(true);
     setError(null);
@@ -49,7 +51,7 @@ function ConsultantRow({ record, onDone }: { record: ConsultantRecord; onDone: (
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <h3 className="font-semibold">{record.name}</h3>
-          <p className="text-sm text-muted">{record.title} · {record.city} · {record.experienceYears} tahun · {formatRupiah(record.priceIdr)}/sesi</p>
+          <p className="text-sm text-muted">{record.title} · {record.city} · {record.experienceYears} tahun · {formatRupiah(record.priceIdr)}/sesi (60 menit)</p>
           <p className="text-xs text-muted">{record.categories.map((id) => findCategory(id)?.name ?? id).join(", ")}</p>
         </div>
         <Badge tone={TONE[record.status]}>{LABEL[record.status]}</Badge>
@@ -58,13 +60,16 @@ function ConsultantRow({ record, onDone }: { record: ConsultantRecord; onDone: (
       <div className="space-y-2 rounded-md bg-surface-muted p-3 text-sm">
         <p className="font-medium">Kredensial (hanya admin)</p>
         <p className="whitespace-pre-line">{record.credentialsNote}</p>
-        {record.profileUrl ? <a href={record.profileUrl} target="_blank" rel="noopener noreferrer" className="block break-all text-xs underline">{record.profileUrl}</a> : null}
+        {record.profileUrl ? <a href={record.profileUrl} target="_blank" rel="noopener noreferrer" className="block break-all text-xs underline">{record.profileUrl}</a> : <p className="text-xs text-muted">Tautan LinkedIn (opsional): tidak diisi</p>}
+        <p className="text-xs text-muted">
+          Nomor HP: <strong>{record.ownerPhone || "-"}</strong> · Foto profil: <strong>{record.photoUrl ? "Sudah diunggah" : "Belum"}</strong>
+        </p>
         {record.legalName || record.identityNumberMasked || record.bankAccountHolder ? (
           <p className="text-xs text-muted">
-            Nama KTP: <strong>{record.legalName || "-"}</strong> · NIK: <strong>{record.identityNumberMasked || "-"}</strong> · Rekening: <strong>{record.bankName ? `${record.bankName} a.n. ${record.bankAccountHolder}` : "-"}</strong>
+            Nama KTP: <strong>{record.legalName || "-"}</strong> · NIK: <strong>{record.identityNumberMasked || "-"}</strong> · Rekening: <strong>{record.bankName ? `${record.bankName}${record.bankAccountNumberMasked ? ` (${record.bankAccountNumberMasked})` : ""} a.n. ${record.bankAccountHolder}` : "-"}</strong>
           </p>
         ) : (
-          <p className="text-xs text-warning">Belum mengisi identitas KTP & rekening pencairan.</p>
+          <p className="text-xs text-warning">Belum mengisi identitas KTP &amp; rekening pencairan.</p>
         )}
         {record.documents && record.documents.length > 0 ? (
           <div className="space-y-1 pt-1">
@@ -80,14 +85,14 @@ function ConsultantRow({ record, onDone }: { record: ConsultantRecord; onDone: (
             </ul>
           </div>
         ) : (
-          <p className="text-xs text-warning">Belum ada berkas KTP/sertifikat yang diunggah.</p>
+          <p className="text-xs text-warning">Belum ada berkas KTP, CV PDF, atau bukti keahlian yang diunggah.</p>
         )}
       </div>
       <p className="text-xs text-muted">Diajukan {formatDateTime(record.createdAt)} · diperbarui {formatDateTime(record.updatedAt)}</p>
       {record.archiveReason || record.rejectionReason ? <p className="text-sm text-muted">Alasan: {record.archiveReason ?? record.rejectionReason}</p> : null}
       <div className="flex flex-wrap gap-2">
         {record.status === "pending" || record.status === "rejected" ? (
-          <Button size="sm" loading={busy} disabled={!ktpReady} title={!ktpReady ? "Konsultan wajib mengisi NIK 16 angka dan mengunggah berkas KTP sebelum disetujui" : undefined} onClick={approve}>
+          <Button size="sm" loading={busy} disabled={!readyToApprove} title={!readyToApprove ? `Belum lengkap: ${checklist.missing.map((item) => item.label).join(", ")}` : undefined} onClick={approve}>
             Setujui
           </Button>
         ) : null}
@@ -98,8 +103,10 @@ function ConsultantRow({ record, onDone }: { record: ConsultantRecord; onDone: (
           <><Button size="sm" onClick={() => setAction("restore")}>Pulihkan</Button><Button size="sm" variant="destructive" onClick={() => setAction("delete")}>Hapus permanen</Button></>
         ) : <Button size="sm" variant="secondary" onClick={() => setAction("archive")}>Arsipkan</Button>}
       </div>
-      {(record.status === "pending" || record.status === "rejected") && !ktpReady ? (
-        <p className="text-xs text-warning">Tombol Setujui terkunci sampai konsultan melengkapi nama KTP, NIK 16 angka, dan mengunggah berkas KTP.</p>
+      {(record.status === "pending" || record.status === "rejected") && !readyToApprove ? (
+        <p className="text-xs text-warning">
+          Tombol Setujui terkunci sampai konsultan melengkapi syarat wajib: {checklist.missing.map((item) => item.label).join("; ")}.
+        </p>
       ) : null}
       {error ? <Alert tone="error" title={error} /> : null}
       {action ? (

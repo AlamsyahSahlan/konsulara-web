@@ -82,6 +82,16 @@ export function BookingSummary({ booking, actions, forConsultant = false }: { bo
           Alasan konsultan: {booking.proposedSchedule.reason}
         </Alert>
       ) : null}
+      {!forConsultant && booking.status === "menunggu" ? (
+        <p className="rounded-md border border-border bg-surface-muted px-3 py-2 text-xs text-muted">
+          Kamu belum perlu membayar sekarang. Tagihan baru muncul setelah konsultan menyetujui permintaanmu (batas bayar 1 jam).
+        </p>
+      ) : null}
+      {forConsultant && booking.status === "menunggu_pembayaran" ? (
+        <p className="rounded-md border border-border bg-surface-muted px-3 py-2 text-xs text-muted">
+          Sudah kamu setujui. Menunggu klien menyelesaikan pembayaran dalam 1 jam agar Ruang Chat terbuka.
+        </p>
+      ) : null}
       {!forConsultant && booking.invoice ? <InvoiceLine invoice={booking.invoice} /> : null}
       {booking.escrow ? (
         <EscrowStatusBox
@@ -184,7 +194,7 @@ function CancelControl({ booking, onDone }: { booking: BookingView; onDone: () =
   );
 }
 
-function RescheduleResponse({ bookingId, onDone }: { bookingId: string; onDone: () => void }) {
+function RescheduleResponse({ bookingId, paid, onDone }: { bookingId: string; paid: boolean; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function respond(action: "accept_reschedule" | "decline_reschedule") {
@@ -202,8 +212,8 @@ function RescheduleResponse({ bookingId, onDone }: { bookingId: string; onDone: 
   return (
     <div className="w-full space-y-2">
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" loading={busy} onClick={() => respond("accept_reschedule")}>Setujui Jadwal Baru</Button>
-        <Button size="sm" variant="secondary" loading={busy} onClick={() => respond("decline_reschedule")}>Tolak & Kembalikan Dana</Button>
+        <Button size="sm" loading={busy} onClick={() => respond("accept_reschedule")}>{paid ? "Setujui Jadwal Baru" : "Setujui & Lanjut Bayar"}</Button>
+        <Button size="sm" variant="secondary" loading={busy} onClick={() => respond("decline_reschedule")}>{paid ? "Tolak & Kembalikan Dana" : "Tolak & Batalkan"}</Button>
       </div>
       {error ? <Alert tone="error" title={error} /> : null}
     </div>
@@ -237,7 +247,7 @@ export function MyBookings() {
               actions={
                 <>
                   {booking.proposedSchedule && ["menunggu", "dikonfirmasi"].includes(booking.status) ? (
-                    <RescheduleResponse bookingId={booking.id} onDone={() => { void load(); }} />
+                    <RescheduleResponse bookingId={booking.id} paid={booking.status === "dikonfirmasi"} onDone={() => { void load(); }} />
                   ) : null}
                   {["menunggu_pembayaran", "menunggu", "dikonfirmasi"].includes(booking.status) ? <CancelControl booking={booking} onDone={() => { void load(); }} /> : null}
                   {booking.canReview ? (reviewing === booking.id

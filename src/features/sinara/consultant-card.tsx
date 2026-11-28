@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { findCategory, type CategoryId } from "@/features/sinara/categories";
-import { formatRupiah, type Consultant } from "@/features/sinara/consultants";
+import { formatRupiah, SESSION_DURATION_MINUTES, type Consultant } from "@/features/sinara/consultants";
 import { PortraitIllustration } from "@/features/sinara/portrait";
 
 // Foto potret stok (Pexels) untuk profil contoh. Orang pada foto bukan konsultan sungguhan.
@@ -67,7 +67,7 @@ export function ConsultantMiniCard({ consultant, category }: { consultant: Consu
           {consultant.real && consultant.reviews === 0 ? "Baru" : consultant.rating.toFixed(1)}
           <span aria-hidden>·</span> {consultant.experienceYears} th <span aria-hidden>·</span> <span className="truncate">{consultant.city}</span>
         </p>
-        <p className="font-semibold">{formatRupiah(consultant.priceIdr)} <span className="font-normal text-muted">/ sesi</span></p>
+        <p className="font-semibold">{formatRupiah(consultant.priceIdr)} <span className="font-normal text-muted">/ sesi ({SESSION_DURATION_MINUTES} menit)</span></p>
         <Link href={`${href}#janji`} className={buttonVariants({ size: "sm", className: "mt-auto w-full" })}>Buat Janji</Link>
       </div>
     </Card>
@@ -114,7 +114,7 @@ export function ConsultantCard({ consultant, category }: { consultant: Consultan
           ))}
         </ul>
         <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-          <p className="text-sm"><span className="text-base font-bold">{formatRupiah(consultant.priceIdr)}</span> <span className="text-muted">/ sesi</span></p>
+          <p className="text-sm"><span className="text-base font-bold">{formatRupiah(consultant.priceIdr)}</span> <span className="text-muted">/ sesi ({SESSION_DURATION_MINUTES} menit)</span></p>
           <Link href={`${href}#janji`} className={buttonVariants({ size: "sm" })}>
             Buat Janji
           </Link>

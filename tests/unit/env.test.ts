@@ -35,19 +35,12 @@ describe("parseServerEnv", () => {
 
   it("variabel key/budget lama tidak dibaca, divalidasi, atau diteruskan ke konfigurasi aktif", () => {
     const env = parseServerEnv({
-      AI_PROVIDER: "copilot", OPENAI_API_KEY: "short", OPENAI_MODEL: "old-model", GEMINI_FREE_TIER_CONFIRMED: "invalid",
+      AI_PROVIDER: "copilot", OPENAI_API_KEY: "short", OPENAI_MODEL: "old-model", GEMINI_API_KEY: "short", GEMINI_MODEL: "gemini-old", GEMINI_FREE_TIER_CONFIRMED: "invalid",
       AI_DAILY_BUDGET_IDR: "-1",
     });
     expect(env.AI_PROVIDER).toBe("copilot");
-    expect(Object.keys(env)).not.toEqual(expect.arrayContaining(["OPENAI_API_KEY"]));
-    expect(JSON.stringify(env)).not.toMatch(/short|old-model|AI_DAILY_BUDGET_IDR|FREE_TIER/);
-  });
-
-  it("GEMINI_API_KEY untuk Chat Agen divalidasi dan model punya default", () => {
-    expect(parseServerEnv({}).GEMINI_API_KEY).toBeUndefined();
-    expect(parseServerEnv({}).GEMINI_MODEL).toBe("gemini-3.8-flash");
-    expect(parseServerEnv({ GEMINI_API_KEY: "x".repeat(39), GEMINI_MODEL: "gemini-test" })).toMatchObject({ GEMINI_API_KEY: "x".repeat(39), GEMINI_MODEL: "gemini-test" });
-    expect(() => parseServerEnv({ GEMINI_API_KEY: "short" })).toThrow(EnvValidationError);
+    expect(Object.keys(env)).not.toEqual(expect.arrayContaining(["OPENAI_API_KEY", "GEMINI_API_KEY", "GEMINI_MODEL"]));
+    expect(JSON.stringify(env)).not.toMatch(/short|old-model|gemini-old|AI_DAILY_BUDGET_IDR|FREE_TIER/);
   });
 
   it("memperlakukan nilai kosong seperti variabel yang tidak di-set", () => {

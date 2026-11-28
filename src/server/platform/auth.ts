@@ -7,6 +7,7 @@ import { platformConfig } from "@/server/platform/config";
 import { audit, ensurePlatformReady, getDb, newId, nowIso, row, transaction } from "@/server/platform/db";
 import { conflict, invalid, PlatformError } from "@/server/platform/errors";
 import { hasDeliveryProvider, notify } from "@/server/platform/notify";
+import { deleteObject } from "@/server/platform/object-storage";
 import { checkPasswordPolicy, hashPassword, verifyAgainstDummy, verifyPassword } from "@/server/platform/password";
 import { cancelUnpaidInvoice, expireStale } from "@/server/platform/invoices";
 
@@ -29,6 +30,14 @@ export const registerSchema = z.strictObject({
   phone: phoneSchema.optional(),
   password: z.string().max(128, "Kata sandi maksimal 128 karakter."),
   role: z.enum(["pebisnis", "konsultan"]),
+}).superRefine((input, ctx) => {
+  if (input.role === "konsultan" && !input.phone) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["phone"],
+      message: "Nomor telepon genggam (HP) aktif wajib diisi untuk akun konsultan.",
+    });
+  }
 });
 export const loginSchema = z.strictObject({ email: emailSchema, password: z.string().min(1).max(128) });
 
@@ -146,6 +155,9 @@ export const updateProfileSchema = z.strictObject({
 
 export function updateProfile(user: SessionUser, input: z.infer<typeof updateProfileSchema>): SessionUser {
   const phone = input.phone ? input.phone.replace(/^(\+62|62)/, "0") : null;
+  if (user.role === "konsultan" && !phone) {
+    throw invalid("Nomor telepon genggam (HP) aktif wajib diisi untuk akun konsultan.");
+  }
   getDb().prepare("UPDATE users SET name=?, phone=? WHERE id=?").run(input.name, phone, user.id);
   return { ...user, name: input.name, phone };
 }
@@ -157,6 +169,7 @@ export async function deleteAccount(user: SessionUser, password: string): Promis
   if (found.role === "admin") throw new PlatformError("FORBIDDEN", "Akun admin tidak dapat dihapus lewat halaman ini.");
   expireStale();
   const randomHash = await hashPassword(randomBytes(24).toString("hex") + "a1");
+  const keysToDelete: string[] = [];
   transaction((db) => {
     const active = db.prepare(`SELECT 1 FROM bookings WHERE status IN ('menunggu_pembayaran','menunggu','dikonfirmasi')
       AND (user_id=? OR consultant_id IN (SELECT id FROM consultants WHERE owner_user_id=?))
@@ -165,6 +178,12 @@ export async function deleteAccount(user: SessionUser, password: string): Promis
       UNION ALL SELECT 1 FROM product_orders WHERE user_id=? AND status IN ('menunggu_pembayaran','diproses','dikirim') LIMIT 1`)
       .get(user.id, user.id, user.id, user.id, user.id);
     if (active) throw conflict("Selesaikan atau batalkan semua janji dan pesanan aktif sebelum menutup akun. Hubungi admin bila perlu bantuan.");
+    for (const item of db.prepare("SELECT photo_storage_key FROM consultants WHERE owner_user_id=? AND photo_storage_key IS NOT NULL").all(user.id) as { photo_storage_key: string }[]) {
+      keysToDelete.push(item.photo_storage_key);
+    }
+    for (const item of db.prepare("SELECT storage_key FROM consultant_documents WHERE consultant_id IN (SELECT id FROM consultants WHERE owner_user_id=?) AND storage_key IS NOT NULL").all(user.id) as { storage_key: string }[]) {
+      keysToDelete.push(item.storage_key);
+    }
     db.prepare("UPDATE users SET email=?, name='Pengguna terhapus', phone=NULL, password_hash=?, status='deleted' WHERE id=?").run(`terhapus-${user.id}@invalid.local`, randomHash, user.id);
     db.prepare("DELETE FROM sessions WHERE user_id=?").run(user.id);
     db.prepare("DELETE FROM notifications WHERE user_id=?").run(user.id);
@@ -174,7 +193,7 @@ export async function deleteAccount(user: SessionUser, password: string): Promis
     db.prepare("UPDATE questions SET asked_by='Pengguna terhapus', body='(dihapus oleh pengguna)', hidden=1 WHERE user_id=?").run(user.id);
     db.prepare("UPDATE messages SET text='(dihapus oleh pengguna)' WHERE sender_user_id=?").run(user.id);
     db.prepare(`UPDATE consultants SET archived_at=COALESCE(archived_at,?), archive_reason='Pemilik menutup akun',
-      name='Konsultan terhapus', bio='Profil ditutup oleh pemilik', credentials_note='', profile_url=NULL, photo=NULL, photo_mime=NULL, updated_at=?
+      name='Konsultan terhapus', bio='Profil ditutup oleh pemilik', credentials_note='', profile_url=NULL, photo=NULL, photo_mime=NULL, photo_storage_key=NULL, updated_at=?
       WHERE owner_user_id=?`).run(nowIso(), nowIso(), user.id);
     db.prepare("DELETE FROM consultant_documents WHERE consultant_id IN (SELECT id FROM consultants WHERE owner_user_id=?)").run(user.id);
     db.prepare(`UPDATE consultant_settings SET pause_note='', intake_prompt='', legal_name='', identity_number_masked='',
@@ -186,6 +205,9 @@ export async function deleteAccount(user: SessionUser, password: string): Promis
     db.prepare("UPDATE subscriptions SET status='dibatalkan', updated_at=? WHERE user_id=? AND status IN ('menunggu_pembayaran','aktif')").run(nowIso(), user.id);
     audit(user.id, "user.delete_account", user.id);
   });
+  for (const key of keysToDelete) {
+    await deleteObject(key).catch(() => undefined);
+  }
 }
 
 export const forgotPasswordSchema = z.strictObject({ email: emailSchema });

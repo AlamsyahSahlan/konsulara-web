@@ -241,30 +241,7 @@ describe("ChatView dengan Copilot SDK", () => {
     const post = fetchMock.mock.calls.find(([, init]) => init?.method === "POST");
     expect(post?.[0]).toBe("/api/consult");
     expect(JSON.parse(String(post?.[1]?.body))).toEqual({ consent: true, provider: "copilot", messages: [{ role: "user", text: "Omzet turun dan pelanggan sepi" }] });
-  });
-
-  it("Gemini aktif otomatis bila key siap, tetap menyediakan pilihan MOCK lokal, dan mengirim dengan provider gemini", async () => {
-    const fetchMock = stubConsult(
-      { ...readyStatus, gemini: { ready: true, reason: "", model: "gemini-test" } },
-      () => Response.json({ source: "gemini", model: "gemini-test", result: aiResult }),
-    );
-    render(<ChatView />);
-    const button = await screen.findByRole("button", { name: "Gemini (AI)" });
-    expect(button.getAttribute("aria-pressed")).toBe("true");
-    const mockButton = screen.getByRole("button", { name: "MOCK (aturan)" });
-    expect(mockButton.getAttribute("aria-pressed")).toBe("false");
-    expect(screen.getByText("Pesanmu dikirim ke layanan Gemini (Google)")).toBeTruthy();
-    fireEvent.click(screen.getByRole("checkbox"));
-    fireEvent.change(screen.getByLabelText("Pesan untuk Agen Chat"), { target: { value: "Omzet turun" } });
-    fireEvent.click(screen.getByRole("button", { name: "Kirim" }));
-    expect(await within(screen.getByRole("log")).findByText(/disusun oleh model AI lewat Gemini/)).toBeTruthy();
-    const post = fetchMock.mock.calls.find(([, init]) => init?.method === "POST");
-    expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({ consent: true, provider: "gemini" });
-
-    // Pengguna yang menolak kirim data ke AI dapat beralih kembali ke MOCK lokal
-    fireEvent.click(mockButton);
-    expect(mockButton.getAttribute("aria-pressed")).toBe("true");
-    expect(screen.queryByText("Pesanmu dikirim ke layanan Gemini (Google)")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Gemini (AI)" })).toBeNull();
   });
 
   it("kegagalan Copilot ditampilkan apa adanya tanpa jawaban pengganti otomatis", async () => {
@@ -329,16 +306,16 @@ describe("alur janji dari pebisnis sampai konsultan", () => {
     render(wrap(<BookingPanel consultant={rina} categoryId="keuangan" />));
     expect(await screen.findByText(/Masuk atau daftar dulu agar janjimu tersimpan/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Masuk" }).getAttribute("href")).toBe(`/masuk?next=${encodeURIComponent("/konsultan/rina-kusuma")}`);
-    expect(screen.queryByRole("button", { name: /Pesan dan Lanjut Bayar/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Kirim Permintaan Janji/ })).toBeNull();
   });
 
-  it("menampilkan slot kosong tanpa yang sudah terisi, menampilkan galat server, lalu mengarahkan ke invoice", async () => {
+  it("menampilkan slot kosong tanpa yang sudah terisi, menampilkan galat server, lalu mengarahkan ke Janji Saya", async () => {
     signIn();
     respond("GET /api/consultants/rina-kusuma/availability", () => ({ taken: [{ date: "2026-10-28", time: "09:00" }] }));
     let attempts = 0;
     respond("POST /api/bookings", () => {
       attempts += 1;
-      return attempts === 1 ? failure(422, "Ceritakan masalahmu minimal 10 karakter agar konsultan bisa bersiap.") : { booking: { id: "b1", invoice: { id: "inv-9" } } };
+      return attempts === 1 ? failure(422, "Ceritakan masalahmu minimal 10 karakter agar konsultan bisa bersiap.") : { booking: { id: "b1", status: "menunggu", invoice: null } };
     });
     render(wrap(<BookingPanel consultant={rina} categoryId="keuangan" />));
     expect((await screen.findByLabelText(/Namamu/) as HTMLInputElement).value).toBe("Budi Contoh");
@@ -346,13 +323,13 @@ describe("alur janji dari pebisnis sampai konsultan", () => {
     expect(screen.getByText(/Pembayaran masih/).textContent).toContain("simulasi");
 
     fireEvent.click(screen.getAllByRole("radio", { name: "09:00" })[0]);
-    fireEvent.click(screen.getByRole("button", { name: /Pesan dan Lanjut Bayar/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Kirim Permintaan Janji/ }));
     expect((await screen.findByRole("alert")).textContent).toContain("minimal 10");
     expect(router.push).not.toHaveBeenCalled();
 
     fireEvent.change(screen.getByLabelText(/Ceritakan masalahmu/), { target: { value: "Arus kas saya kosong setiap akhir bulan." } });
-    fireEvent.click(screen.getByRole("button", { name: /Pesan dan Lanjut Bayar/ }));
-    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/invoice/inv-9"));
+    fireEvent.click(screen.getByRole("button", { name: /Kirim Permintaan Janji/ }));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/janji"));
     expect(slotBody()).toMatchObject({ consultantId: "rina-kusuma", categoryId: "keuangan", contactName: "Budi Contoh", channel: "chat", date: "2026-10-27", time: "09:00" });
   });
 
@@ -381,7 +358,7 @@ describe("alur janji dari pebisnis sampai konsultan", () => {
     respond("GET /api/bookings", () => ({ bookings: list }));
     respond("POST /api/bookings/b1/action", () => { list = [booking({ status: "dibatalkan", cancelRefund: null })]; return { booking: list[0] }; });
     render(<MyBookings />);
-    expect(await screen.findByText("Menunggu pembayaran")).toBeTruthy();
+    expect(await screen.findByText("Disetujui — menunggu pembayaran")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Bayar sekarang" }).getAttribute("href")).toBe("/invoice/inv-1");
     fireEvent.click(screen.getByRole("button", { name: "Batalkan janji" }));
     expect(screen.getByText(/Pemesanan dibatalkan dan jadwal dilepas/)).toBeTruthy();

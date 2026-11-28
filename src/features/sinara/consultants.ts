@@ -1,5 +1,7 @@
 import type { CategoryId } from "@/features/sinara/categories";
 
+export const SESSION_DURATION_MINUTES = 60;
+
 export type Channel = "chat" | "video" | "telepon" | "tatap-muka";
 
 export const CHANNEL_LABEL: Record<Channel, string> = {

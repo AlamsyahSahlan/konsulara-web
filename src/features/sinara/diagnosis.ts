@@ -27,7 +27,7 @@ export type Diagnosis = {
   nextSteps: readonly string[];
   consultants: readonly Consultant[];
   // Asal hasil. Tanpa nilai berarti pencocokan kata kunci (MOCK).
-  source?: "mock" | "copilot" | "gemini";
+  source?: "mock" | "copilot";
 };
 
 export const STAGE_LABEL: Record<Stage, string> = {

@@ -63,10 +63,13 @@ const PROFILE = {
 };
 const DELETION = { purpose: "test", reason: REASON, confirmationName: PROFILE.name };
 const photo = () => ({ raw: new Blob([Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 1, 2, 3, 4)]), contentType: "image/png" });
+const pdfDoc = () => ({ raw: new Blob([new TextEncoder().encode("%PDF-1.4\n1 0 obj<<>>endobj\n")]), contentType: "application/pdf" });
 
 async function signup(role: "pebisnis" | "konsultan" = "pebisnis") {
   const client = new TestClient();
-  const result = await client.call<{ user: SessionUser }>(register, "POST", "/api/auth/register", { name: "Pengguna Uji", email: uniqueEmail(role), password: PASSWORD, role });
+  const result = await client.call<{ user: SessionUser }>(register, "POST", "/api/auth/register", {
+    name: "Pengguna Uji", email: uniqueEmail(role), password: PASSWORD, role, ...(role === "konsultan" ? { phone: "081234567890" } : {}),
+  });
   expect(result.status).toBe(201);
   return { client, user: result.json.user };
 }
@@ -81,11 +84,14 @@ async function consultant(admin: TestClient, verified = true) {
   const owner = await signup("konsultan");
   const result = await owner.client.call<{ consultant: ConsultantRecord }>(saveProfile, "PUT", "/api/consultants/me", PROFILE);
   expect(result.status).toBe(200);
+  expect((await owner.client.call(savePhoto, "PUT", "/api/consultants/me/photo", undefined, {}, photo())).status).toBe(200);
   expect((await owner.client.call(saveSettings, "PUT", "/api/consultants/me/settings", {
     acceptingClients: true, pauseNote: "", blockedDates: [], maxDailyBookings: 8, intakePrompt: "",
-    legalName: PROFILE.name, identityNumber: "3273010101900001", bankName: "", bankAccountNumber: "", bankAccountHolder: "",
+    legalName: PROFILE.name, identityNumber: "3273010101900001", bankName: "BCA", bankAccountNumber: "1234567890", bankAccountHolder: PROFILE.name,
   })).status).toBe(200);
   expect((await owner.client.call(uploadDoc, "POST", "/api/consultants/me/documents?kind=ktp&label=KTP+Uji", undefined, {}, photo())).status).toBe(201);
+  expect((await owner.client.call(uploadDoc, "POST", "/api/consultants/me/documents?kind=cv&label=CV+Uji", undefined, {}, pdfDoc())).status).toBe(201);
+  expect((await owner.client.call(uploadDoc, "POST", "/api/consultants/me/documents?kind=sertifikat&label=Sertifikat+Uji", undefined, {}, pdfDoc())).status).toBe(201);
   const record = result.json.consultant;
   if (verified) expect((await decide(admin, record.id, "approve")).status).toBe(200);
   return { ...owner, record };
@@ -129,8 +135,9 @@ describe("arsip konsultan dan pelestarian riwayat", () => {
     expect(created.status).toBe(201);
     const booking = created.json.booking;
     expect((await decide(admin, id, "archive")).status).toBe(409);
-    await pay(buyer.client, booking.invoice!.id);
-    const confirmed = await owner.client.call<{ booking: BookingView }>(bookingAction, "POST", `/api/bookings/${booking.id}/action`, { action: "confirm" }, { id: booking.id });
+    const approved = await owner.client.call<{ booking: BookingView }>(bookingAction, "POST", `/api/bookings/${booking.id}/action`, { action: "confirm" }, { id: booking.id });
+    await pay(buyer.client, approved.json.booking.invoice!.id);
+    const confirmed = await owner.client.call<{ booking: BookingView }>(getBooking, "GET", `/api/bookings/${booking.id}`, undefined, { id: booking.id });
     const conversationId = confirmed.json.booking.conversationId!;
     expect((await owner.client.call(sendMessage, "POST", `/api/conversations/${conversationId}/messages`, { text: "Catatan arus kas sudah kami tinjau." }, { id: conversationId })).status).toBe(201);
     const question = SEED_QUESTIONS.find((item) => item.category === "keuangan")!;
@@ -224,8 +231,9 @@ describe("profil contoh tersimpan dan konsisten di semua katalog", () => {
     const buyer = await signup();
     const demo = CONSULTANTS[0];
     const existing = (await book(buyer.client, demo)).json.booking;
-    await pay(buyer.client, existing.invoice!.id);
-    expect((await admin.call(bookingAction, "POST", `/api/bookings/${existing.id}/action`, { action: "confirm" }, { id: existing.id })).status).toBe(200);
+    const acceptedDemo = await admin.call<{ booking: BookingView }>(bookingAction, "POST", `/api/bookings/${existing.id}/action`, { action: "confirm" }, { id: existing.id });
+    expect(acceptedDemo.status).toBe(200);
+    await pay(buyer.client, acceptedDemo.json.booking.invoice!.id);
     expect((await buyer.client.call(changeDemos, "PUT", "/api/admin/consultants/demo", { scope: "all", enabled: false, reason: REASON })).status).toBe(403);
     expect((await admin.call(changeDemos, "PUT", "/api/admin/consultants/demo", { scope: "all", enabled: false })).status).toBe(422);
     expect((await admin.call(changeDemos, "PUT", "/api/admin/consultants/demo", { scope: "profile", id: demo.id, hidden: true, reason: REASON })).status).toBe(200);
@@ -305,8 +313,9 @@ describe("jasa nyata, kepemilikan, dan tindakan admin", () => {
     const owner = await consultant(admin);
     const buyer = await signup();
     const booking = (await book(buyer.client, owner.record)).json.booking;
-    await pay(buyer.client, booking.invoice!.id);
-    const confirmed = await owner.client.call<{ booking: BookingView }>(bookingAction, "POST", `/api/bookings/${booking.id}/action`, { action: "confirm" }, { id: booking.id });
+    const accepted = await owner.client.call<{ booking: BookingView }>(bookingAction, "POST", `/api/bookings/${booking.id}/action`, { action: "confirm" }, { id: booking.id });
+    await pay(buyer.client, accepted.json.booking.invoice!.id);
+    const confirmed = await owner.client.call<{ booking: BookingView }>(getBooking, "GET", `/api/bookings/${booking.id}`, undefined, { id: booking.id });
     const conversationId = confirmed.json.booking.conversationId!;
     expect((await admin.call(messages, "GET", `/api/conversations/${conversationId}/messages`, undefined, { id: conversationId })).status).toBe(403);
     expect((await admin.call(bookingAction, "POST", `/api/bookings/${booking.id}/action`, { action: "cancel" }, { id: booking.id })).status).toBe(422);
@@ -340,6 +349,7 @@ describe("penonaktifan dan penutupan akun", () => {
     const id = owner.record.id;
     expect((await owner.client.call(savePhoto, "PUT", "/api/consultants/me/photo", undefined, {}, photo())).status).toBe(200);
     const booking = (await book(buyer.client, owner.record)).json.booking;
+    expect((await owner.client.call(bookingAction, "POST", `/api/bookings/${booking.id}/action`, { action: "confirm" }, { id: booking.id })).status).toBe(200);
     expect((await owner.client.call(closeAccount, "DELETE", "/api/auth/account", { password: PASSWORD })).status).toBe(409);
     expect((await buyer.client.call(closeAccount, "DELETE", "/api/auth/account", { password: PASSWORD })).status).toBe(409);
     expect((await admin.call(changeUserStatus, "POST", `/api/admin/users/${owner.user.id}`, { status: "suspended" }, { id: owner.user.id })).status).toBe(422);
@@ -381,7 +391,8 @@ describe("penonaktifan dan penutupan akun", () => {
     const owner = await consultant(admin);
     const buyer = await signup();
     const booking = (await book(buyer.client, owner.record)).json.booking;
-    getDb().prepare("UPDATE invoices SET expires_at='2000-01-01T00:00:00.000Z' WHERE id=?").run(booking.invoice!.id);
+    const approved = await owner.client.call<{ booking: BookingView }>(bookingAction, "POST", `/api/bookings/${booking.id}/action`, { action: "confirm" }, { id: booking.id });
+    getDb().prepare("UPDATE invoices SET expires_at='2000-01-01T00:00:00.000Z' WHERE id=?").run(approved.json.booking.invoice!.id);
     expect((await decide(admin, owner.record.id, "archive")).status).toBe(200);
     expect(getDb().prepare("SELECT status FROM bookings WHERE id=?").get(booking.id)).toMatchObject({ status: "kedaluwarsa" });
     expect((await admin.call(deleteProfile, "DELETE", `/api/admin/consultants/${owner.record.id}`, DELETION, { id: owner.record.id })).status).toBe(409);
@@ -411,6 +422,7 @@ describe("migrasi aman", () => {
       DROP TABLE product_digital_files;
       ALTER TABLE consultants DROP COLUMN archived_at;
       ALTER TABLE consultants DROP COLUMN archive_reason;
+      ALTER TABLE consultants DROP COLUMN photo_storage_key;
       ALTER TABLE orders DROP COLUMN service_title;
       DROP TABLE demo_consultant_visibility;
       DROP TABLE consulting_services;
@@ -426,7 +438,7 @@ describe("migrasi aman", () => {
       PRAGMA user_version=4;
     `);
     closeDb();
-    expect(getDb().prepare("PRAGMA user_version").get()).toMatchObject({ user_version: 8 });
+    expect(getDb().prepare("PRAGMA user_version").get()).toMatchObject({ user_version: 10 });
     expect(getRecord(owner.record.id)).toMatchObject({ status: "verified", archivedAt: null, archiveReason: null, name: PROFILE.name });
     expect(getDb().prepare("SELECT * FROM invoices WHERE id=?").get(purchase.invoice!.id)).toEqual(invoice);
     expect(row<{ service_title: string }>(getDb().prepare("SELECT service_title FROM orders WHERE id=?").get(purchase.id))?.service_title).toBe(purchase.serviceTitle);

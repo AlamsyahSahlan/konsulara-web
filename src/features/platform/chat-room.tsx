@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Flag, Send } from "lucide-react";
+import { Clock, Flag, Send } from "lucide-react";
 
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -13,8 +13,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { api, errorText } from "@/features/platform/api-client";
 import { formatClock, formatDateTime } from "@/features/platform/format";
-import { formatDateLabel } from "@/features/sinara/booking";
-import { CHANNEL_LABEL, type Channel } from "@/features/sinara/consultants";
+import { formatDateLabel, parseSlot } from "@/features/sinara/booking";
+import { CHANNEL_LABEL, SESSION_DURATION_MINUTES, type Channel } from "@/features/sinara/consultants";
 import type { ConversationView, MessageView } from "@/server/platform/chat";
 import { cn } from "@/lib/cn";
 
@@ -35,7 +35,7 @@ export function ConversationList() {
   if (error && !items) return <Alert tone="error" title={error} />;
   if (!items) return <p role="status" className="text-sm text-muted">Memuat percakapan...</p>;
   if (items.length === 0) {
-    return <EmptyState title="Belum ada ruang chat" description="Ruang chat dibuka otomatis setelah konsultan mengonfirmasi sesimu." action={<Link href="/janji" className={buttonVariants()}>Ke Janji Saya</Link>} />;
+    return <EmptyState title="Belum ada ruang chat" description="Ruang chat dibuka otomatis setelah konsultan menyetujui janji dan pemesan melunasi pembayaran." action={<Link href="/janji" className={buttonVariants()}>Ke Janji Saya</Link>} />;
   }
   return (
     <ul className="space-y-3">
@@ -83,6 +83,55 @@ function ReportMessage({ message, onDone }: { message: MessageView; onDone: (tex
       {error ? <p role="alert" className="text-xs text-danger">{error}</p> : null}
       <div className="flex gap-2"><Button size="sm" onClick={send}>Kirim laporan</Button><Button size="sm" variant="ghost" onClick={() => setOpen(false)}>Batal</Button></div>
     </div>
+  );
+}
+
+function formatDurationParts(totalSeconds: number): string {
+  const clamped = Math.max(0, Math.floor(totalSeconds));
+  const hours = Math.floor(clamped / 3600);
+  const minutes = Math.floor((clamped % 3600) / 60);
+  const seconds = clamped % 60;
+  if (hours > 0) return `${hours} jam ${minutes} menit`;
+  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}
+
+function SessionCountdown({ date, time, status }: { date: string; time: string; status: "open" | "closed" }) {
+  const [nowMs, setNowMs] = useState<number | null>(null);
+  const slot = parseSlot(date, time);
+
+  useEffect(() => {
+    if (status !== "open" || !slot) return;
+    const tick = () => setNowMs(Date.now());
+    const init = window.setTimeout(tick, 0);
+    const timer = window.setInterval(tick, 1000);
+    return () => { window.clearTimeout(init); window.clearInterval(timer); };
+  }, [status, date, time]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (status !== "open" || !slot || nowMs === null) return null;
+  const startMs = slot.getTime();
+  const endMs = startMs + SESSION_DURATION_MINUTES * 60000;
+
+  if (nowMs < startMs) {
+    const waitSec = (startMs - nowMs) / 1000;
+    return (
+      <p role="status" className="inline-flex items-center gap-1.5 rounded-md bg-brand-soft px-2.5 py-1 text-xs font-medium text-brand-strong">
+        <Clock aria-hidden className="size-3.5" /> Sesi dimulai dalam {formatDurationParts(waitSec)}
+      </p>
+    );
+  }
+  if (nowMs < endMs) {
+    const leftSec = (endMs - nowMs) / 1000;
+    const low = leftSec <= 600;
+    return (
+      <p role="status" className={cn("inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold tabular-nums", low ? "bg-warning-soft text-warning" : "bg-success-soft text-success")}>
+        <Clock aria-hidden className="size-3.5" /> Sisa waktu sesi: {formatDurationParts(leftSec)}
+      </p>
+    );
+  }
+  return (
+    <p role="status" className="inline-flex items-center gap-1.5 rounded-md bg-warning-soft px-2.5 py-1 text-xs font-medium text-warning">
+      <Clock aria-hidden className="size-3.5" /> Waktu sesi {SESSION_DURATION_MINUTES} menit telah habis. Konsultan dapat menandai sesi selesai, atau klien pesan sesi baru.
+    </p>
   );
 }
 
@@ -153,7 +202,9 @@ export function ChatRoom({ id }: { id: string }) {
           <h1 className="font-serif text-xl font-semibold">{conversation.otherName}</h1>
           <Badge tone={status === "open" ? "success" : "neutral"}>{status === "open" ? "Sesi berlangsung" : "Percakapan ditutup"}</Badge>
         </div>
-        <p className="text-sm text-muted">{formatDateLabel(conversation.date)} pukul {conversation.time} · {CHANNEL_LABEL[conversation.channel as Channel] ?? conversation.channel}</p>
+        <p className="text-sm text-muted">{formatDateLabel(conversation.date)} pukul {conversation.time} · {CHANNEL_LABEL[conversation.channel as Channel] ?? conversation.channel} · Durasi 1 sesi: {SESSION_DURATION_MINUTES} menit (harga penuh)</p>
+        <SessionCountdown date={conversation.date} time={conversation.time} status={status} />
+        <p className="text-xs text-muted">Jika pembahasan perlu dilanjutkan lewat {SESSION_DURATION_MINUTES} menit, klien dapat memesan sesi baru dengan tarif penuh.</p>
       </Card>
       {conversation.viewerRole === "operator" ? <Alert tone="info" title={`Kamu membalas sebagai Operator Konsulara untuk ${conversation.consultantName}`}>Profil ini adalah contoh, jadi balasan datang dari tim Konsulara.</Alert> : null}
       <Alert tone="info" title="Jaga privasi">Jangan bagikan kata sandi, nomor kartu, atau data rahasia. Pesan yang melanggar dapat dilaporkan ke admin.</Alert>

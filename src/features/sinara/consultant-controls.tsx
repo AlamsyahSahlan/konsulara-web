@@ -19,7 +19,8 @@ import type { ConsultantDocumentKind, ConsultantDocumentMeta, ConsultantRecord, 
 import type { ConsultantWalletView } from "@/server/platform/escrow";
 
 const DOC_KIND_LABEL: Record<ConsultantDocumentKind, string> = {
-  ktp: "Identitas KTP",
+  ktp: "Identitas Kartu Tanda Penduduk (KTP)",
+  cv: "Daftar Riwayat Hidup (CV - PDF)",
   sertifikat: "Sertifikat / Ijazah",
   portofolio: "Portofolio / Bukti Praktik",
 };
@@ -34,10 +35,12 @@ export function ConsultantWalletSection({ record }: { record: ConsultantRecord }
     setBusy(true);
     setNotice(null);
     try {
-      const res = await api<{ payout: { reference: string; amountIdr: number } }>("/api/portal/wallet", { method: "POST", body: {} });
+      const res = await api<{ payout: { reference: string; amountIdr: number; status: string; payoutMode?: string } }>("/api/portal/wallet", { method: "POST", body: {} });
       setNotice({
         tone: "success",
-        text: `Permintaan pencairan ${formatRupiah(res.payout.amountIdr)} berhasil diajukan (kode ${res.payout.reference}). Dana menunggu verifikasi & transfer Admin.`,
+        text: res.payout.status === "terkirim"
+          ? `Pencairan ${formatRupiah(res.payout.amountIdr)} berhasil diproses otomatis ke rekening terdaftar (kode ${res.payout.reference}, mode simulasi).`
+          : `Permintaan pencairan ${formatRupiah(res.payout.amountIdr)} berhasil diajukan (kode ${res.payout.reference}). Menunggu pemeriksaan Admin.`,
       });
       await reload();
     } catch (failure) {
@@ -50,9 +53,9 @@ export function ConsultantWalletSection({ record }: { record: ConsultantRecord }
   return (
     <section aria-labelledby="dompet-konsultan" className="space-y-4">
       <div className="space-y-1">
-        <h2 id="dompet-konsultan" className="font-serif text-2xl font-semibold">Dompet Penghasilan & Perlindungan Dana</h2>
+        <h2 id="dompet-konsultan" className="font-serif text-2xl font-semibold">Dompet Penghasilan &amp; Perlindungan Dana</h2>
         <p className="max-w-3xl text-sm text-muted">
-          Pembayaran klien ditahan dulu di Rekening Bersama Konsulara agar pelanggan aman dari penipuan. Dana baru pindah ke <strong>Saldo Siap Cair</strong> setelah pelanggan mengonfirmasi sesi/pesanan selesai (atau lewat 24 jam tanpa komplain).
+          Pembayaran klien ditahan dulu di Konsulara sampai sesi selesai. Setelah klien klik <strong>Selesai</strong> (atau lewat 24 jam tanpa komplain), uang pindah ke <strong>Saldo Siap Dicairkan</strong> — artinya masih di dompet akun Konsulara, belum masuk rekening bank. Uang baru masuk ke rekening bank saat kamu klik <strong>Cairkan Saldo</strong> atau saat <strong>pencairan otomatis</strong> berjalan. Selama penyedia pembayaran resmi belum terhubung, transfer berjalan dalam mode simulasi otomatis.
         </p>
       </div>
       {error && !wallet ? <Alert tone="error" title={error} /> : null}
@@ -66,11 +69,14 @@ export function ConsultantWalletSection({ record }: { record: ConsultantRecord }
               <p className="text-xs text-muted">Menunggu sesi tuntas: {formatRupiah(wallet.heldIdr)} · Masa konfirmasi 24 jam: {formatRupiah(wallet.graceIdr)}</p>
             </Card>
             <Card className="space-y-2 border-success/40 bg-success-soft/40">
-              <p className="text-xs font-medium text-muted">Saldo Siap Dicairkan</p>
+              <p className="text-xs font-medium text-muted">Saldo Siap Dicairkan (di dompet Konsulara)</p>
               <p className="font-serif text-2xl font-bold text-success">{formatRupiah(wallet.availableIdr)}</p>
               <Button size="sm" loading={busy} disabled={wallet.availableIdr <= 0 || record.status !== "verified"} onClick={withdraw}>
                 <Wallet aria-hidden className="size-4" /> Cairkan Saldo
               </Button>
+              <p className="text-xs text-muted">
+                Mode: {wallet.autoPayoutEnabled && wallet.payoutSystemMode === "auto_simulated" ? "Pencairan otomatis (simulasi)" : "Pemeriksaan manual Admin"}
+              </p>
             </Card>
             <Card className="space-y-1">
               <p className="text-xs font-medium text-muted">Dana Dibekukan (Sengketa)</p>
@@ -98,8 +104,11 @@ export function ConsultantWalletSection({ record }: { record: ConsultantRecord }
                       {payout.adminNote ? <p className="text-xs text-muted">Catatan Admin: {payout.adminNote}</p> : null}
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
+                      <Badge tone={payout.payoutMode === "otomatis" ? "info" : "neutral"}>
+                        {payout.payoutMode === "otomatis" ? "Otomatis" : "Manual"}
+                      </Badge>
                       <Badge tone={payout.status === "terkirim" ? "success" : payout.status === "ditolak" ? "danger" : "warning"}>
-                        {payout.status === "terkirim" ? "Sudah ditransfer" : payout.status === "ditolak" ? "Ditolak & kembali ke saldo" : "Menunggu transfer Admin"}
+                        {payout.status === "terkirim" ? "Sudah dicairkan" : payout.status === "ditolak" ? "Ditolak & kembali ke saldo" : "Menunggu pemeriksaan Admin"}
                       </Badge>
                       <span className="text-xs text-muted">{payout.reference} · {formatDateTime(payout.createdAt)}</span>
                     </div>
@@ -168,6 +177,7 @@ function PracticeControlsForm({
           bankName: form.bankName,
           bankAccountNumber: form.bankAccountNumber,
           bankAccountHolder: form.bankAccountHolder,
+          autoPayout: form.autoPayout,
         },
       });
       setForm(res.settings);
@@ -277,19 +287,19 @@ function PracticeControlsForm({
 
           <div className="space-y-4 border-t border-border pt-5">
             <div className="space-y-1">
-              <h3 className="font-semibold">Identitas Resmi (KTP) & Rekening Pencairan Dana</h3>
+              <h3 className="font-semibold">Identitas Resmi (KTP) &amp; Rekening Pencairan Dana (Wajib)</h3>
               <p className="text-xs text-muted">
-                Rahasia & tidak pernah ditampilkan ke publik. Untuk mencegah akun palsu, <strong>nama pemilik rekening wajib sama persis dengan nama lengkap sesuai KTP</strong>. Nomor KTP disamarkan otomatis di server.
+                Wajib diisi sebelum profil disetujui Admin dan untuk pencairan penghasilan. Rahasia &amp; tidak pernah ditampilkan ke publik. <strong>Nama pemilik rekening wajib sama persis dengan nama lengkap sesuai Kartu Tanda Penduduk (KTP)</strong>. Contoh: <code>Bank Central Asia (BCA) - 1234567890 - Budi Santoso</code>.
               </p>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <label htmlFor="nama-ktp" className="text-sm font-medium">Nama lengkap sesuai KTP</label>
-                <Input id="nama-ktp" maxLength={80} value={form.legalName} onChange={(event) => setForm({ ...form, legalName: event.target.value })} placeholder="Contoh: Sari Dewi" />
+                <label htmlFor="nama-ktp" className="text-sm font-medium">Nama lengkap sesuai KTP (wajib)</label>
+                <Input id="nama-ktp" maxLength={80} value={form.legalName} onChange={(event) => setForm({ ...form, legalName: event.target.value })} placeholder="Contoh: Budi Santoso" />
               </div>
               <div className="space-y-1.5">
                 <label htmlFor="nik-ktp" className="text-sm font-medium">
-                  Nomor Induk Kependudukan / KTP (16 angka){form.identityNumberMasked ? ` · Tersimpan: ${form.identityNumberMasked}` : ""}
+                  Nomor Induk Kependudukan / KTP (16 angka, wajib){form.identityNumberMasked ? ` · Tersimpan: ${form.identityNumberMasked}` : ""}
                 </label>
                 <Input
                   id="nik-ktp"
@@ -303,18 +313,32 @@ function PracticeControlsForm({
             </div>
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="space-y-1.5">
-                <label htmlFor="nama-bank" className="text-sm font-medium">Nama bank</label>
-                <Input id="nama-bank" maxLength={40} value={form.bankName} onChange={(event) => setForm({ ...form, bankName: event.target.value })} placeholder="Contoh: BCA / Mandiri / BRI" />
+                <label htmlFor="nama-bank" className="text-sm font-medium">Nama bank (wajib)</label>
+                <Input id="nama-bank" maxLength={40} value={form.bankName} onChange={(event) => setForm({ ...form, bankName: event.target.value })} placeholder="Contoh: Bank Central Asia (BCA)" />
               </div>
               <div className="space-y-1.5">
-                <label htmlFor="no-rek" className="text-sm font-medium">Nomor rekening</label>
-                <Input id="no-rek" inputMode="numeric" maxLength={24} value={form.bankAccountNumber} onChange={(event) => setForm({ ...form, bankAccountNumber: event.target.value.replace(/\D/g, "") })} placeholder="Hanya angka" />
+                <label htmlFor="no-rek" className="text-sm font-medium">Nomor rekening (wajib)</label>
+                <Input id="no-rek" inputMode="numeric" maxLength={24} value={form.bankAccountNumber} onChange={(event) => setForm({ ...form, bankAccountNumber: event.target.value.replace(/\D/g, "") })} placeholder="Contoh: 1234567890" />
               </div>
               <div className="space-y-1.5">
                 <label htmlFor="pemilik-rek" className="text-sm font-medium">Nama pemilik rekening (wajib sama KTP)</label>
-                <Input id="pemilik-rek" maxLength={80} value={form.bankAccountHolder} onChange={(event) => setForm({ ...form, bankAccountHolder: event.target.value })} placeholder="Harus sama dengan nama KTP" />
+                <Input id="pemilik-rek" maxLength={80} value={form.bankAccountHolder} onChange={(event) => setForm({ ...form, bankAccountHolder: event.target.value })} placeholder="Contoh: Budi Santoso" />
               </div>
             </div>
+            <label className="flex items-start gap-2.5 rounded-lg border border-border bg-surface-muted p-3 text-sm">
+              <input
+                type="checkbox"
+                checked={form.autoPayout}
+                onChange={(event) => setForm({ ...form, autoPayout: event.target.checked })}
+                className="mt-0.5 size-4 accent-[var(--color-brand)]"
+              />
+              <span>
+                <strong>Aktifkan pencairan otomatis ke rekening terdaftar</strong>
+                <span className="block text-xs text-muted">
+                  Jika aktif, dana di Saldo Siap Dicairkan dapat diproses otomatis tanpa menunggu transfer manual Admin satu per satu (saat ini berjalan dalam mode simulasi otomatis).
+                </span>
+              </span>
+            </label>
           </div>
 
           {notice ? <Alert tone={notice.tone === "error" ? "error" : "success"} title={notice.text} /> : null}
@@ -375,15 +399,20 @@ export function ConsultantVerificationDocs({ onChanged }: { onChanged: () => voi
   return (
     <section aria-labelledby="dokumen-bukti" className="space-y-4">
       <div className="space-y-1">
-        <h2 id="dokumen-bukti" className="font-serif text-2xl font-semibold">Dokumen Bukti Identitas & Sertifikasi (Khusus Admin)</h2>
+        <h2 id="dokumen-bukti" className="font-serif text-2xl font-semibold">Dokumen Verifikasi: KTP, Daftar Riwayat Hidup (CV), &amp; Bukti Keahlian</h2>
         <p className="max-w-3xl text-sm text-muted">
-          Unggah foto KTP, sertifikat profesi, ijazah, atau bukti portofolio (PDF/PNG/JPEG/WebP, maksimal 1 MB per berkas). Berkas dienkripsi otomatis dengan AES-256-GCM di server awan dan <strong>hanya dapat dibuka olehmu serta Admin pemeriksa</strong>. Untuk pengujian kampus/demo publik, gunakan gambar contoh saja, bukan foto KTP asli.
+          Wajib mengunggah: <strong>(1) Foto Kartu Tanda Penduduk (KTP)</strong>, <strong>(2) Daftar Riwayat Hidup (Curriculum Vitae / CV) format PDF</strong>, dan <strong>(3) minimal 1 bukti keahlian</strong> (Sertifikat/Ijazah atau Portofolio/Bukti Praktik). Maksimal 1 MB per berkas. Berkas dienkripsi otomatis dan <strong>hanya dapat dibuka olehmu serta Admin pemeriksa</strong>. Untuk pengujian demo, gunakan berkas contoh saja.
         </p>
       </div>
       <Card className="space-y-5">
+        <div className="space-y-1.5 rounded-lg border border-border bg-surface-muted p-3.5 text-xs text-muted">
+          <p className="font-semibold text-foreground">Panduan memilih Bukti Keahlian (Sertifikat / Portofolio):</p>
+          <p><strong>Portofolio / Bukti Praktik</strong> adalah bukti pekerjaan nyata yang pernah dilakukan. <strong>Contoh untuk yang berpengalaman:</strong> contoh laporan keuangan usaha (hapus data pribadi klien), surat pengalaman kerja, atau contoh hasil promosi.</p>
+          <p><strong>Baru lulus (fresh graduate)?</strong> Tidak harus punya portofolio klien. Kamu bisa mengunggah <strong>ijazah, sertifikat pelatihan, atau contoh proyek kuliah</strong>.</p>
+        </div>
         {docs.length === 0 ? (
-          <Alert tone="warning" title="Belum ada dokumen bukti yang diunggah">
-            Unggah minimal KTP dan bukti sertifikat/pengalaman agar Admin dapat memverifikasi keaslian profilmu lebih cepat.
+          <Alert tone="warning" title="Belum ada dokumen wajib yang diunggah">
+            Unggah foto KTP, Daftar Riwayat Hidup (CV) format PDF, dan minimal 1 bukti keahlian agar Admin dapat menyetujui profilmu.
           </Alert>
         ) : (
           <div className="flex items-center gap-2 text-sm text-success">
@@ -416,28 +445,34 @@ export function ConsultantVerificationDocs({ onChanged }: { onChanged: () => voi
           </ul>
         ) : null}
 
-        <form onSubmit={upload} className="grid gap-4 border-t border-border pt-4 sm:grid-cols-[1fr_1.3fr_1.4fr_auto] sm:items-end" noValidate>
+        <form onSubmit={upload} className="grid gap-4 border-t border-border pt-4 sm:grid-cols-[1.1fr_1.2fr_1.4fr_auto] sm:items-end" noValidate>
           <label className="space-y-1.5 text-sm">
-            <span className="font-medium">Jenis bukti</span>
+            <span className="font-medium">Jenis dokumen</span>
             <Select
               value={kind}
-              onChange={(event) => setKind(event.target.value as ConsultantDocumentKind)}
+              onChange={(event) => { setKind(event.target.value as ConsultantDocumentKind); setFile(null); }}
               options={[
-                { value: "ktp", label: "Identitas KTP" },
-                { value: "sertifikat", label: "Sertifikat / Ijazah" },
-                { value: "portofolio", label: "Portofolio Praktik" },
+                { value: "ktp", label: "Foto KTP (Wajib)" },
+                { value: "cv", label: "Daftar Riwayat Hidup / CV — PDF (Wajib)" },
+                { value: "sertifikat", label: "Sertifikat / Ijazah (Bukti Keahlian)" },
+                { value: "portofolio", label: "Portofolio / Bukti Praktik (Bukti Keahlian)" },
               ]}
             />
           </label>
           <label className="space-y-1.5 text-sm">
             <span className="font-medium">Nama dokumen</span>
-            <Input value={label} maxLength={80} onChange={(event) => setLabel(event.target.value)} placeholder="Contoh: Sertifikat Akuntan / KTP" />
+            <Input
+              value={label}
+              maxLength={80}
+              onChange={(event) => setLabel(event.target.value)}
+              placeholder={kind === "cv" ? "Contoh: CV Budi Santoso" : kind === "ktp" ? "Contoh: KTP Budi Santoso" : kind === "sertifikat" ? "Contoh: Ijazah S1 / Sertifikat Pelatihan" : "Contoh: Laporan Keuangan UMKM / Proyek Kuliah"}
+            />
           </label>
           <label className="space-y-1.5 text-sm">
-            <span className="font-medium">Pilih berkas (PDF/Gambar, maks 1 MB)</span>
+            <span className="font-medium">{kind === "cv" ? "Pilih berkas PDF (maks 1 MB)" : "Pilih berkas PDF/Gambar (maks 1 MB)"}</span>
             <input
               type="file"
-              accept="application/pdf,image/png,image/jpeg,image/webp"
+              accept={kind === "cv" ? "application/pdf" : "application/pdf,image/png,image/jpeg,image/webp"}
               onChange={(event) => setFile(event.target.files?.[0] ?? null)}
               className="block w-full text-xs file:mr-3 file:rounded-md file:border-0 file:bg-brand-soft file:px-3 file:py-2 file:font-semibold file:text-brand"
             />

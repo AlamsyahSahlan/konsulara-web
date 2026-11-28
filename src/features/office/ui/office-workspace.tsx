@@ -12,7 +12,6 @@ import type { Vec2 } from "@/features/office/movement";
 import type { CameraCommand, CameraTarget } from "@/features/office/scene/camera-rig";
 import { applyStatuses, createSceneRuntime, toggleSeat } from "@/features/office/scene/scene-runtime";
 import { useOfficeSimulation } from "@/features/office/office-provider";
-import { formatSimTime } from "@/features/office/format";
 import { isWebGLSupported } from "@/features/office/webgl-support";
 import { isTypingTarget, nearestInteractableAgent } from "@/features/office/interaction";
 import type { OfficeTask } from "@/features/office/types";
@@ -22,6 +21,8 @@ import { AgentDetailPanel } from "@/features/office/ui/agent-detail-panel";
 import { AgentList, agentMatchesFilter, type AgentFilter } from "@/features/office/ui/agent-list";
 import { DETAIL_PANEL_CLASS, OfficeHud, type CameraMode } from "@/features/office/ui/office-hud";
 import { useFullscreen } from "@/features/office/ui/use-fullscreen";
+
+const ALL_AGENT_IDS: ReadonlySet<AgentId> = new Set<AgentId>(AGENTS.map((agent) => agent.id));
 
 // Scene three.js hanya dimuat di sisi klien agar tidak ada error SSR.
 const OfficeCanvas = dynamic(() => import("@/features/office/scene/office-canvas"), {
@@ -53,7 +54,7 @@ function SceneLoading() {
 }
 
 export function OfficeWorkspace() {
-  const { state, statuses, setPaused } = useOfficeSimulation();
+  const { state, statuses } = useOfficeSimulation();
   const isCoarsePointer = useMediaQuery("(pointer: coarse)");
   const webgl = useSyncExternalStore(subscribeNone, getWebGLSnapshot, getWebGLServerSnapshot);
 
@@ -68,7 +69,6 @@ export function OfficeWorkspace() {
   const [manualCamera, setManualCamera] = useState(false);
   const [sceneKey, setSceneKey] = useState(0);
   const [contextLost, setContextLost] = useState(false);
-  const [fps, setFps] = useState<number | null>(null);
   const [cameraMode, setCameraMode] = useState<CameraMode>("player");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const isNarrow = useMediaQuery("(max-width: 639px)");
@@ -86,11 +86,8 @@ export function OfficeWorkspace() {
     [state.tasks],
   );
 
-  const visibleAgentIds = useMemo(
-    () =>
-      new Set<AgentId>(
-        AGENTS.filter((agent) => agentMatchesFilter(filter, statuses[agent.id])).map((agent) => agent.id),
-      ),
+  const filteredListCount = useMemo(
+    () => AGENTS.filter((agent) => agentMatchesFilter(filter, statuses[agent.id])).length,
     [filter, statuses],
   );
 
@@ -152,7 +149,7 @@ export function OfficeWorkspace() {
           event.preventDefault();
           return;
         }
-        const nearest = nearestInteractableAgent(runtime, visibleAgentIds);
+        const nearest = nearestInteractableAgent(runtime, ALL_AGENT_IDS);
         if (nearest) {
           event.preventDefault();
           handleSelectAgent(nearest);
@@ -172,22 +169,13 @@ export function OfficeWorkspace() {
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [drawerOpen, selectedId, runtime, handleSelectAgent, sceneReady, visibleAgentIds]);
+  }, [drawerOpen, selectedId, runtime, handleSelectAgent, sceneReady]);
 
   function retryScene() {
-    setFps(null);
     setContextLost(false);
     setSceneKey((key) => key + 1);
   }
 
-  const latestEvent = state.events[0];
-  const latestEventText = latestEvent
-    ? `Notifikasi terbaru (${formatSimTime(latestEvent.at)}): ${latestEvent.message}`
-    : "Belum ada notifikasi.";
-  const activeAgentCount = AGENTS.filter((agent) => {
-    const status = statuses[agent.id];
-    return status === "thinking" || status === "working" || status === "collaborating";
-  }).length;
   const selectedVisible = selectedId !== null && !(drawerOpen && isNarrow);
 
   const drawerContent = (
@@ -200,7 +188,7 @@ export function OfficeWorkspace() {
         onFocus={handleFocusFromDrawer}
       />
       <p className="text-sm text-muted">
-        Menampilkan {visibleAgentIds.size} dari {AGENTS.length} agen di kantor
+        Menampilkan {filteredListCount} dari {AGENTS.length} agen di daftar
       </p>
       <ActivityFeed events={state.events} headingLevel="h3" limit={6} />
     </>
@@ -262,7 +250,7 @@ export function OfficeWorkspace() {
               key={sceneKey}
               runtime={runtime}
               statuses={statuses}
-              visibleAgentIds={visibleAgentIds}
+              visibleAgentIds={ALL_AGENT_IDS}
               selectedAgentId={selectedId}
               runningTasks={runningTasks}
               cameraCommand={cameraCommand}
@@ -270,7 +258,7 @@ export function OfficeWorkspace() {
               onSelectAgent={handleSelectAgent}
               onFocusPoint={handleFocusPoint}
               onContextLost={handleContextLost}
-              onFps={setFps}
+              onFps={() => undefined}
               labelPortal={labelPortal}
             />
           </RenderErrorBoundary>
@@ -281,13 +269,10 @@ export function OfficeWorkspace() {
       <OfficeHud
         runtime={runtime}
         sceneReady={sceneReady}
-        fps={sceneReady ? fps : null}
         isCoarsePointer={isCoarsePointer}
-        activeAgentCount={activeAgentCount}
-        runningTaskCount={runningTasks.length}
-        latestEventText={latestEventText}
-        paused={state.paused}
-        onTogglePause={() => setPaused(!state.paused)}
+        selectedAgentId={selectedId}
+        agentStatuses={statuses}
+        onSelectStepAgent={handleFocusAgent}
         cameraMode={cameraMode}
         manualCamera={manualCamera}
         onCameraModeChange={handleCameraModeChange}

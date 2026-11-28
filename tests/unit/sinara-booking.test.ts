@@ -103,11 +103,13 @@ describe("validateDraft", () => {
 
 describe("status janji", () => {
   it("hanya mengizinkan transisi yang masuk akal", () => {
-    expect(canTransition("menunggu_pembayaran", "menunggu")).toBe(true);
-    expect(canTransition("menunggu_pembayaran", "kedaluwarsa")).toBe(true);
-    expect(canTransition("menunggu_pembayaran", "dikonfirmasi")).toBe(false);
-    expect(canTransition("menunggu", "dikonfirmasi")).toBe(true);
+    expect(canTransition("menunggu", "menunggu_pembayaran")).toBe(true);
+    expect(canTransition("menunggu", "ditolak")).toBe(true);
+    expect(canTransition("menunggu", "dikonfirmasi")).toBe(false);
     expect(canTransition("menunggu", "selesai")).toBe(false);
+    expect(canTransition("menunggu_pembayaran", "dikonfirmasi")).toBe(true);
+    expect(canTransition("menunggu_pembayaran", "kedaluwarsa")).toBe(true);
+    expect(canTransition("menunggu_pembayaran", "ditolak")).toBe(false);
     expect(canTransition("dikonfirmasi", "selesai")).toBe(true);
     expect(canTransition("dikonfirmasi", "ditolak")).toBe(false);
     expect(canTransition("selesai", "dibatalkan")).toBe(false);

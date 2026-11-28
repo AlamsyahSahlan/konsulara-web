@@ -6,8 +6,8 @@ import { findConsultant, type Channel, type Consultant } from "@/features/sinara
 export type BookingStatus = "menunggu_pembayaran" | "menunggu" | "dikonfirmasi" | "selesai" | "dibatalkan" | "ditolak" | "kedaluwarsa";
 
 export const BOOKING_STATUS_LABEL: Record<BookingStatus, string> = {
-  menunggu_pembayaran: "Menunggu pembayaran",
-  menunggu: "Menunggu konfirmasi konsultan",
+  menunggu: "Menunggu persetujuan konsultan",
+  menunggu_pembayaran: "Disetujui — menunggu pembayaran",
   dikonfirmasi: "Dikonfirmasi",
   selesai: "Selesai",
   dibatalkan: "Dibatalkan",
@@ -45,8 +45,8 @@ export type SlotRef = { consultantId: string; date: string; time: string; status
 export const ACTIVE_STATUSES: readonly BookingStatus[] = ["menunggu_pembayaran", "menunggu", "dikonfirmasi"];
 
 const TRANSITIONS: Record<BookingStatus, readonly BookingStatus[]> = {
-  menunggu_pembayaran: ["menunggu", "dibatalkan", "kedaluwarsa"],
-  menunggu: ["dikonfirmasi", "ditolak", "dibatalkan"],
+  menunggu: ["menunggu_pembayaran", "ditolak", "dibatalkan"],
+  menunggu_pembayaran: ["dikonfirmasi", "dibatalkan", "kedaluwarsa"],
   dikonfirmasi: ["selesai", "dibatalkan"],
   selesai: [],
   dibatalkan: [],

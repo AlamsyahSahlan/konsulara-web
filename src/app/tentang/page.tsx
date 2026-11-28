@@ -28,8 +28,8 @@ export default function TentangPage() {
         <ol className="list-inside list-decimal space-y-1.5">
           <li><Link href="/cek-masalah" className="font-medium underline underline-offset-4">Cek Masalah</Link> atau <Link href="/chat" className="font-medium underline underline-offset-4">Chat</Link> membantu mengenali bidang masalah dan urgensinya.</li>
           <li>Agen Pengarah menyarankan konsultan dari bidang yang sesuai.</li>
-          <li>Kamu memilih jadwal, mengirim ringkasan masalah, lalu membayar (simulasi) agar permintaan sampai ke konsultan.</li>
-          <li>Konsultan menerima sesi, kalian berbicara di Ruang Chat, lalu kamu memberi ulasan setelah sesi selesai.</li>
+          <li>Kamu memilih jadwal dan mengirim ringkasan masalah terlebih dahulu (belum membayar).</li>
+          <li>Konsultan menyetujui permintaan, lalu kamu menyelesaikan pembayaran (simulasi) dalam 1 jam agar Ruang Chat terbuka dan kalian mulai berkonsultasi.</li>
         </ol>
       </LegalSection>
 
@@ -46,8 +46,8 @@ export default function TentangPage() {
 
       <LegalSection id="keamanan-kualitas" title="Perlindungan dari konsultan palsu & kurasi buku">
         <ul className="list-inside list-disc space-y-1.5">
-          <li><strong>Saringan konsultan berlapis:</strong> Pendaftar konsultan tidak langsung tampil di publik. Admin memeriksa catatan pendidikan/sertifikasi, pengalaman kerja, dan tautan profesional sebelum memberi status Terverifikasi. Perubahan bidang keahlian atau kredensial wajib melewati verifikasi ulang.</li>
-          <li><strong>Perlindungan pelanggan:</strong> Ulasan hanya dapat ditulis pemesan yang sesinya selesai. Jika konsultan menolak atau membatalkan sesi, atau terbukti melanggar sehingga dibatalkan admin, dana dikembalikan penuh (simulasi). Konsultan yang memalsukan identitas atau merugikan pelanggan dapat dilaporkan dan ditangguhkan.</li>
+          <li><strong>Saringan konsultan berlapis:</strong> Pendaftar konsultan tidak langsung tampil di publik. Admin memeriksa foto wajah, Kartu Tanda Penduduk (KTP), Daftar Riwayat Hidup (CV) PDF, bukti keahlian, dan rekening bank atas nama KTP sebelum memberi status Terverifikasi. Perubahan bidang keahlian atau kredensial wajib melewati verifikasi ulang.</li>
+          <li><strong>Perlindungan pelanggan:</strong> Pemesan mengirim permintaan janji tanpa membayar dulu. Setelah konsultan setuju, pembayaran dilakukan dalam 1 jam dan dana ditahan aman di sistem sampai sesi 60 menit selesai dan dikonfirmasi klien (atau lewat 24 jam tanpa komplain). Ulasan hanya dapat ditulis pemesan yang sesinya selesai.</li>
           <li><strong>Kurasi buku terpusat di Toko:</strong> Siapa saja <em>tidak</em> bebas memasukkan buku ke <Link href="/toko" className="underline underline-offset-4">Toko Konsulara</Link>. Katalog buku dikelola penuh oleh Tim Admin (toko resmi platform) atau berasal dari pengajuan konsultan terverifikasi dan penerbit mitra yang sudah lolos pemeriksaan isi, hak cipta, dan stok.</li>
         </ul>
       </LegalSection>
@@ -55,9 +55,9 @@ export default function TentangPage() {
       <LegalSection id="batas" title="Batasan yang perlu diketahui">
         <ul className="list-inside list-disc space-y-1.5">
           <li>Hasil agen adalah hipotesis awal, bukan penilaian profesional dan bukan jaminan hasil usaha.</li>
-          <li>Artikel dan alat bersifat edukasi umum, bukan nasihat hukum, pajak, atau keuangan yang disesuaikan dengan kondisi usahamu.</li>
-          <li>Pembayaran belum nyata: tidak ada uang yang berpindah. Email dan WhatsApp belum terkirim, hanya notifikasi di dalam aplikasi. Pemulihan kata sandi lewat email belum tersedia.</li>
-          <li>Verifikasi konsultan memeriksa data yang diberikan, bukan menjamin kualitas atau lisensi profesi.</li>
+          <li>Artikel dan buku panduan bersifat edukasi umum, bukan nasihat hukum, pajak, atau keuangan yang disesuaikan dengan kondisi usahamu.</li>
+          <li>Pembayaran belum nyata (mode bawaan masih simulasi, dukungan Midtrans opsional), dan notifikasi email/WhatsApp dicatat di antrean Admin bila penyedia kirim pesan belum dihubungkan.</li>
+          <li>Verifikasi konsultan memeriksa kelengkapan dokumen yang diberikan, bukan menjamin lisensi profesi atau hasil usaha.</li>
         </ul>
       </LegalSection>
 

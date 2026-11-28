@@ -40,7 +40,12 @@ function ProfileForm({ user }: { user: AuthUser }) {
       <form onSubmit={save} className="space-y-4" noValidate>
         <div className="space-y-1.5"><label htmlFor="akun-email" className="text-sm font-medium">Email</label><Input id="akun-email" value={user.email} readOnly disabled /></div>
         <div className="space-y-1.5"><label htmlFor="akun-nama" className="text-sm font-medium">Nama</label><Input id="akun-nama" value={name} maxLength={60} onChange={(event) => setName(event.target.value)} autoComplete="name" /></div>
-        <div className="space-y-1.5"><label htmlFor="akun-hp" className="text-sm font-medium">Nomor HP (opsional)</label><Input id="akun-hp" type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} autoComplete="tel" /></div>
+        <div className="space-y-1.5">
+          <label htmlFor="akun-hp" className="text-sm font-medium">
+            {user.role === "konsultan" ? "Nomor HP aktif (wajib untuk konsultan)" : "Nomor HP (opsional)"}
+          </label>
+          <Input id="akun-hp" type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} autoComplete="tel" required={user.role === "konsultan"} />
+        </div>
         {message ? <Alert tone={message.tone} title={message.text} /> : null}
         <Button type="submit" loading={busy}>Simpan profil</Button>
       </form>

@@ -62,8 +62,8 @@ export function PromoBanners() {
 
 const TESTIMONIALS = [
   { seed: "contoh-ulasan-1", name: "Pemilik kedai kopi", city: "Makassar", text: "Setelah cerita lewat Cek Masalah, saya jadi tahu masalahnya ada di pemasaran, bukan di rasa. Langkah awalnya jelas dan bisa langsung dicoba." },
-  { seed: "contoh-ulasan-2", name: "Penjual kue rumahan", city: "Surabaya", text: "Artikel dan template surat penagihan membantu saya menagih pelanggan dengan sopan. Lalu konsultan menjelaskan hal yang masih saya bingungkan." },
-  { seed: "contoh-ulasan-3", name: "Pemilik toko pakaian", city: "Bandung", text: "Kalkulator harga pokok membuat saya sadar beberapa produk ternyata hampir tidak untung. Harga akhirnya saya sesuaikan." },
+  { seed: "contoh-ulasan-2", name: "Penjual kue rumahan", city: "Surabaya", text: "Saya baca artikel dan bertanya di Komunitas dulu, lalu lanjut sesi 60 menit dengan konsultan keuangan. Pembahasannya langsung tepat sasaran." },
+  { seed: "contoh-ulasan-3", name: "Pemilik toko pakaian", city: "Bandung", text: "Buku panduan harga jual di Toko Konsulara membuat saya sadar beberapa produk ternyata hampir tidak untung. Harga akhirnya saya sesuaikan." },
 ];
 
 export function Testimonials() {
@@ -95,12 +95,12 @@ export function Testimonials() {
 }
 
 const FAQ = [
-  { q: "Apakah Konsulara gratis?", a: "Cek Masalah, Chat mode MOCK, artikel, dan Masalah A-Z dapat dipakai tanpa daftar dan tanpa biaya. Sesi dengan konsultan dan jasa berbayar sesuai tarif konsultan, tetapi pembayaran di Konsulara masih simulasi: belum ada uang yang berpindah." },
-  { q: "Bagaimana mencegah konsultan palsu agar pelanggan tidak rugi?", a: "Konsultan yang mendaftar tidak langsung tampil di publik. Admin memeriksa identitas, bukti pendidikan/sertifikasi, pengalaman kerja, dan tautan profesional (seperti LinkedIn) terlebih dahulu sebelum memberi tanda Terverifikasi. Selain itu: (1) jika konsultan mengubah bidang keahlian atau kredensial, profil wajib diverifikasi ulang; (2) jika konsultan menolak atau membatalkan sesi, dana dikembalikan penuh; (3) ulasan hanya bisa ditulis pemesan yang sesinya selesai; dan (4) pelanggan bisa melaporkan konsultan bermasalah agar ditangguhkan admin dan transaksinya dibatalkan dengan pengembalian dana." },
-  { q: "Siapa yang menginput buku di Toko Konsulara? Apakah siapa saja bebas jualan?", a: "Tidak boleh sembarang orang. Seluruh buku di Toko Konsulara dikurasi dan diinput terpusat oleh Tim Admin (toko resmi platform) agar bebas dari buku bajakan, penipuan, atau isi berkualitas rendah. Konsultan terverifikasi atau penerbit mitra yang punya buku bisnis asli dapat mengajukannya ke Admin untuk diperiksa kelayakan isi, hak cipta, dan stoknya sebelum dijual di toko." },
+  { q: "Apakah Konsulara gratis?", a: "Cek Masalah, Chat agen awal, artikel, Masalah A-Z, dan baca Komunitas dapat dipakai tanpa biaya. Sesi konsultasi 60 menit dan jasa berbayar sesuai tarif konsultan (pembayaran bawaan masih simulasi, dengan dukungan Midtrans opsional)." },
+  { q: "Bagaimana mencegah konsultan palsu agar pelanggan tidak rugi?", a: "Konsultan yang mendaftar tidak langsung tampil di publik. Pendaftar wajib mengunggah foto wajah, Kartu Tanda Penduduk (KTP), Daftar Riwayat Hidup (CV) PDF, bukti keahlian, dan rekening bank atas nama KTP untuk diperiksa Admin. Selain itu: (1) pemesan mengirim janji dulu tanpa bayar, baru bayar dalam 1 jam setelah konsultan menyetujui; (2) dana ditahan aman di sistem sampai sesi selesai dan dikonfirmasi klien (atau lewat 24 jam tanpa komplain); (3) ulasan hanya bisa ditulis pemesan yang sesinya selesai; dan (4) pelanggan bisa melaporkan konsultan bermasalah agar ditangguhkan admin." },
+  { q: "Siapa yang menginput buku di Toko Konsulara? Apakah siapa saja bebas jualan?", a: "Tidak boleh sembarang orang. Seluruh buku di Toko Konsulara dikurasi Admin (toko resmi platform) agar bebas dari buku bajakan atau penipuan. Konsultan terverifikasi atau penerbit mitra yang punya buku bisnis asli dapat mengajukannya untuk diperiksa kelayakan isi, hak cipta, dan stoknya sebelum tampil di toko." },
   { q: "Apa bedanya konsultan Terverifikasi dan Profil contoh?", a: "Konsultan Terverifikasi adalah pendaftar nyata yang sudah lolos pemeriksaan Admin. Sedangkan profil bertanda Profil contoh adalah data fiktif bawaan untuk mencoba alur layanan (ditangani Admin dalam mode operator dan dapat disembunyikan kapan saja dari Dashboard Admin)." },
   { q: "Apa bedanya agen dan konsultan?", a: "Agen adalah program yang membantu analisis awal dan mengarahkan kamu. Konsultan adalah manusia yang menilai kondisi usahamu secara langsung. Agen tidak menggantikan konsultan." },
-  { q: "Apakah percakapan saya dikirim ke AI?", a: "Hanya bila kamu memilih mode Copilot SDK dan mencentang persetujuan. Pada mode MOCK semuanya berjalan di browser. Detailnya ada di Kebijakan Privasi." },
+  { q: "Apakah percakapan saya dikirim ke AI?", a: "Hanya bila kamu memakai mode Copilot SDK dan mencentang persetujuan. Pada mode aturan lokal (MOCK) semuanya berjalan di browser. Detailnya ada di Kebijakan Privasi." },
   { q: "Apakah bisa konsultasi tatap muka?", a: "Konsultan yang mengaktifkan layanan tatap muka dapat ditemui langsung di kotanya. Pilih kanal Tatap muka saat membuat janji, atau gunakan filter Bisa tatap muka di Cari Konsultan." },
 ];
 

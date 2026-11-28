@@ -27,16 +27,16 @@ const PRICE_IDR = 49000;
 const CTA = "inline-flex min-h-12 items-center justify-center rounded-md bg-accent px-6 py-3 text-base font-bold text-accent-foreground shadow-sm transition-colors hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
 const BENEFITS = [
-  { strong: "Chat konsultan tanpa batas", rest: "setiap hari kerja, 08.00–20.00" },
-  { strong: "Prioritas jadwal", rest: "saat membuat janji sesi dengan konsultan" },
-  { strong: "Diskon 10%", rest: "untuk produk di Konsulara Toko" },
+  { strong: "Diskon otomatis 10%", rest: "untuk seluruh buku cetak & digital di Toko Konsulara selama 30 hari" },
+  { strong: "Aktif 30 hari penuh", rest: "tanpa perpanjangan otomatis — bisa berhenti kapan saja" },
+  { strong: "Kuitansi PDF resmi", rest: "langsung tersedia di halaman Invoice setelah pembayaran tercatat" },
 ];
 
 const TESTIMONIALS = [
-  { seed: "langganan-1", name: "Pemilik warung makan", city: "Makassar", text: "Setiap ada masalah stok atau harga bahan naik, saya tinggal chat. Tidak perlu menunggu jadwal sesi, jawabannya langsung bisa dipraktikkan." },
-  { seed: "langganan-2", name: "Penjual hijab online", city: "Bandung", text: "Konsultan bantu cek iklan saya yang boncos tiap minggu. Biayanya jauh lebih hemat dibanding sesi satuan." },
-  { seed: "langganan-3", name: "Pemilik laundry", city: "Surabaya", text: "Waktu mau urus NIB dan PIRT, saya tanya langkahnya satu per satu lewat chat. Prosesnya jadi tidak membingungkan." },
-  { seed: "langganan-4", name: "Pemilik kedai kopi", city: "Yogyakarta", text: "Saya rutin tanya soal pembukuan sederhana. Sekarang saya tahu untung bersih tiap bulan, bukan cuma omzet." },
+  { seed: "langganan-1", name: "Pemilik warung makan", city: "Makassar", text: "Saya rutin beli buku panduan pembukuan dan stok di Toko Konsulara. Pakai Konsulara Plus langsung hemat 10% di keranjang belanja." },
+  { seed: "langganan-2", name: "Penjual hijab online", city: "Bandung", text: "Potongan 10% untuk e-book dan buku pemasaran sangat terasa waktu saya borong materi belajar untuk tim toko." },
+  { seed: "langganan-3", name: "Pemilik laundry", city: "Surabaya", text: "Tidak ada perpanjangan otomatis, jadi saya tenang mencoba sebulan dulu sambil belanja panduan legalitas usaha." },
+  { seed: "langganan-4", name: "Pemilik kedai kopi", city: "Yogyakarta", text: "Kuitansi PDF-nya rapi untuk dicatat di pembukuan usaha. Kalau butuh diskusi langsung, saya tetap pesan sesi 60 menit terpisah." },
 ];
 
 const INFO = [
@@ -50,11 +50,11 @@ const INFO = [
   },
   {
     q: "Syarat & ketentuan",
-    a: ["Chat dijawab konsultan pada jam layanan. Pertanyaan di luar jam layanan dijawab pada hari kerja berikutnya.", "Langganan mencakup chat, bukan sesi video atau pekerjaan Jasa. Sesi dan Jasa tetap dipesan terpisah.", "Saran konsultan bukan nasihat hukum, pajak, atau keuangan yang mengikat."],
+    a: ["Diskon 10% diterapkan otomatis di keranjang Toko Konsulara selama keanggotaan aktif.", "Konsulara Plus tidak mencakup potongan atau paket sesi konsultasi maupun Jasa konsultan. Setiap sesi konsultasi tetap berdurasi 60 menit dengan harga penuh dan dipesan terpisah.", "Saran konsultan dan materi buku bukan nasihat hukum, pajak, atau keuangan yang mengikat."],
   },
   {
     q: "Pertanyaan yang sering ditanyakan",
-    a: ["Bisa berhenti kapan saja? Ya, langganan tidak diperpanjang otomatis.", "Bisa memilih konsultan? Kamu diarahkan ke konsultan sesuai bidang masalahmu, dan bisa meminta konsultan lain.", "Apakah data usahaku aman? Lihat Kebijakan Privasi untuk rincian data yang disimpan."],
+    a: ["Bisa berhenti kapan saja? Ya, langganan berlaku 30 hari dan tidak diperpanjang otomatis.", "Apakah sesi konsultasi jadi gratis? Tidak. Sesi konsultasi manusia tetap dipesan per sesi 60 menit sesuai tarif konsultan agar kualitas pendampingan terjaga.", "Apakah data usahaku aman? Lihat Kebijakan Privasi untuk rincian data yang disimpan."],
   },
 ];
 
@@ -148,8 +148,8 @@ export function SubscriptionPage() {
             KONSULARA <span className="rounded-md bg-brand px-2 py-0.5 text-white">PLUS</span>
           </p>
           <h1 id="langganan-judul" className="font-serif text-3xl font-semibold leading-tight sm:text-4xl">
-            Langganan <span className="text-brand">Chat Konsultan</span> Bisnis {formatRupiah(PRICE_IDR)}
-            <span className="ml-2 align-middle text-base font-normal text-muted">/ bulan</span>
+            Keanggotaan <span className="text-brand">Konsulara Plus</span> {formatRupiah(PRICE_IDR)}
+            <span className="ml-2 align-middle text-base font-normal text-muted">/ 30 hari</span>
           </h1>
           <ul className="space-y-2">
             {BENEFITS.map((item) => (
@@ -259,19 +259,6 @@ export function SubscriptionPage() {
           <Link href="/#faq" className={buttonVariants({ variant: "secondary" })}>Baca Sekarang</Link>
         </div>
       </section>
-
-      <div className="sticky bottom-0 z-30 -mx-4 border-t border-border bg-white/95 px-4 py-3 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] backdrop-blur sm:-mx-6 sm:px-6">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4">
-          <p className="text-2xl font-semibold">{formatRupiah(PRICE_IDR)}<span className="text-base font-normal">/bulan</span></p>
-          {currentSub?.status === "aktif" ? (
-            <Badge tone="success">Konsulara Plus sudah aktif</Badge>
-          ) : (
-            <button type="button" disabled={busy || user?.role === "admin"} onClick={() => void start()} className={cn(CTA, "sm:px-24 disabled:opacity-60")}>
-              {currentSub?.status === "menunggu_pembayaran" ? "Bayar Tagihan" : "Mulai Langganan"}
-            </button>
-          )}
-        </div>
-      </div>
     </div>
   );
 }

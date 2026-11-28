@@ -12,7 +12,7 @@ import { CATEGORIES, QUICK_COMPLAINTS } from "@/features/sinara/categories";
 import { SEED_QUESTIONS } from "@/features/sinara/community";
 import { PublicConsultantList } from "@/features/sinara/public-consultants";
 import { HomeHero, HomeServices } from "@/features/sinara/home-hero";
-import { ContentStats, Faq, PromoBanners, Testimonials } from "@/features/sinara/home-sections";
+import { ContentStats, Faq } from "@/features/sinara/home-sections";
 import { PROBLEMS } from "@/features/sinara/problems";
 import { FeaturedServices } from "@/features/sinara/service-catalog";
 import { findCategory } from "@/features/sinara/categories";
@@ -87,8 +87,6 @@ export default function HomePage() {
       </section>
 
       <ContentStats />
-
-      <PromoBanners />
 
       <section aria-labelledby="cara-kerja" className="grid items-center gap-10 lg:grid-cols-[0.9fr_1.1fr]">
         <div className="relative">
@@ -199,13 +197,11 @@ export default function HomePage() {
         </section>
       </div>
 
-      <Testimonials />
-
       <section aria-labelledby="tim-agen" className="space-y-5">
         <div className="max-w-2xl space-y-2">
           <h2 id="tim-agen" className="font-serif text-2xl font-bold sm:text-3xl">Tim agen di balik layanan</h2>
           <p className="text-sm leading-relaxed text-muted">
-            Enam agen berbagi tugas: mengobrol, mendiagnosa, mengarahkan ke konsultan, menjadwalkan sesi, mempromosikan jasa, dan menyusun laporan. Agen berjalan sebagai MOCK, dan chat dapat memakai model AI bila kamu setujui.{" "}
+            Enam agen berbagi tugas: mengobrol awal (CHIKA), mendiagnosa masalah (DIKA), mengarahkan ke konsultan (ARA), mengunci jadwal (JADI), menyusun ringkasan sesi &amp; bukti PDF (LAPA), serta membantu promosi khusus konsultan terverifikasi (PROMA).{" "}
             <Link href="/office" className="font-medium text-brand-strong underline underline-offset-4">Lihat di Kantor Virtual</Link>.
           </p>
         </div>

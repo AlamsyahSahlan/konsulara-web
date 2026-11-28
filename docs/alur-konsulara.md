@@ -11,16 +11,16 @@ Cek Masalah atau Chat → Agen Diagnosa mengenali bidang masalah + urgensi
      ↓
 Agen Pengarah menyarankan konsultan sesuai bidang, rating, dan ketersediaan
      ↓
-Daftar / masuk → pilih slot di profil konsultan → invoice (status: menunggu pembayaran)
+Daftar / masuk → pilih slot & kirim masalah (belum bayar) → masuk ke konsultan (menunggu persetujuan)
      ↓
-Bayar (SIMULASI) → permintaan sampai ke konsultan (menunggu konfirmasi)
+Konsultan setuju → invoice diterbitkan (batas bayar 1 jam) → klien bayar (SIMULASI)
      ↓
-Konsultan menerima → Ruang Chat terbuka → konsultan menandai selesai
+Sesi terkonfirmasi & Ruang Chat langsung terbuka → konsultan menandai selesai
      ↓
-Pebisnis memberi ulasan (hanya konsultan sungguhan); konsultan memakai Agen Promosi
+Pebisnis konfirmasi selesai (atau lewat 24 jam) → Saldo Siap Dicairkan → pencairan otomatis ke rekening konsultan
 ```
 
-Kebijakan pembatalan & perlindungan dana (escrow): pemesanan yang tidak dibayar dalam 30 menit kedaluwarsa dan jadwal dilepas. Sesi berbayar yang tidak ditanggapi konsultan sampai jam jadwal tiba otomatis dibatalkan dengan pengembalian dana penuh. Saat pembayaran diterima, dana ditahan di rekening bersama platform (`escrow_holds`) dan baru berpindah ke saldo siap cair konsultan setelah sesi/pesanan selesai dan dikonfirmasi pebisnis (atau lewat masa sanggah 24 jam tanpa komplain). Konsultan tidak dapat menandai sesi selesai tanpa percakapan konsultasi atau catatan hasil sesi. Bila konsultan menolak, membatalkan, tidak hadir 30 menit lewat jadwal, atau terbukti melanggar sehingga ditangguhkan lewat laporan, dana dikembalikan penuh (simulasi).
+Kebijakan sesi, pembatalan & perlindungan dana (escrow): setiap sesi konsultasi berdurasi **60 menit** dengan **harga penuh** (tanpa paket diskon); untuk melanjutkan lewat 60 menit, pemesan membuat sesi baru. Klien mengirim permintaan tanpa bayar terlebih dahulu (jam otomatis terkunci agar tidak bentrok); setelah konsultan menyetujui, tagihan diterbitkan dengan batas bayar **1 jam** (atau sampai jam sesi dimulai jika kurang dari 1 jam). Pemesanan yang tidak dibayar sampai batas waktu habis kedaluwarsa dan jadwal dilepas. Sesi yang tidak ditanggapi konsultan sampai jam jadwal tiba otomatis dibatalkan tanpa potongan dana. Saat pembayaran diterima, dana ditahan di rekening bersama platform (`escrow_holds`) dan Ruang Chat terbuka otomatis; dana baru berpindah ke **Saldo Siap Dicairkan** (masih di dompet akun Konsulara) setelah sesi/pesanan selesai dan dikonfirmasi pebisnis (atau lewat masa sanggah 24 jam tanpa komplain). Dari Saldo Siap Dicairkan, pencairan dapat diproses secara **otomatis** (mode simulasi sampai penyedia pembayaran produksi dihubungkan) atau lewat pemeriksaan manual Admin untuk kasus khusus/bermasalah. Konsultan tidak dapat menandai sesi selesai tanpa percakapan konsultasi atau catatan hasil sesi. Bila konsultan membatalkan setelah dibayar, tidak hadir 30 menit lewat jadwal, atau terbukti melanggar sehingga ditangguhkan lewat laporan, dana dikembalikan penuh (simulasi).
 
 ## Pemetaan Alodokter → Konsulara
 
@@ -45,9 +45,9 @@ Kebijakan pembatalan & perlindungan dana (escrow): pemesanan yang tidak dibayar 
 | ARA Pengarah | `manager` | Mencocokkan hasil diagnosa dengan konsultan ([recommendConsultants](../src/features/sinara/diagnosis.ts)) |
 | DIKA Diagnosa | `research` | Mengenali bidang, keyakinan, urgensi, penyebab, dan langkah awal ([diagnose](../src/features/sinara/diagnosis.ts)) |
 | CHIKA Chat | `analytics` | Alur tanya-jawab dan serah-terima ([chat-engine.ts](../src/features/sinara/chat-engine.ts)) |
-| PROMA Promosi | `marketing` | Judul, caption Instagram, dan broadcast WhatsApp untuk konsultan ([promo.ts](../src/features/sinara/promo.ts)) |
-| JADI Jadwal | `review` | Slot kosong, pencegahan bentrok, dan status janji ([booking.ts](../src/features/sinara/booking.ts)) |
-| LAPA Laporan | `document` | Laporan analisis bisnis dan PDF yang sudah ada di Ruang Kerja |
+| PROMA Promosi | `marketing` | Judul, caption Instagram, dan pesan WhatsApp khusus konsultan terverifikasi ([promo.ts](../src/features/sinara/promo.ts)) |
+| JADI Jadwal | `review` | Slot kosong, penguncian jam otomatis agar tidak bentrok, dan pembukaan jam saat batal/kedaluwarsa ([booking.ts](../src/features/sinara/booking.ts)) |
+| LAPA Laporan | `document` | Ringkasan catatan hasil sesi 60 menit dan dokumen tagihan/kuitansi PDF ([invoice-pdf.ts](../src/server/platform/invoice-pdf.ts)) |
 
 Semua agen berjalan sebagai **MOCK** secara default: pencocokan kata kunci dan templat deterministik tanpa model AI. Khusus **Chat**, pengguna dapat memilih mode **Copilot SDK** (lihat bagian di bawah). Hasilnya bukan penilaian profesional. Pesan yang mengarah pada krisis pribadi dijawab dengan pesan dukungan, tanpa diagnosa bisnis.
 
@@ -62,7 +62,7 @@ Semua agen berjalan sebagai **MOCK** secara default: pencocokan kata kunci dan t
 ## Peran dan moderasi
 
 - **Pebisnis**: memesan sesi dan jasa, chat, ulasan, bertanya di komunitas, melaporkan konten.
-- **Konsultan**: mendaftar, mengisi profil, mengunggah dokumen bukti tertutup untuk pemeriksaan Admin (KTP, sertifikat/ijazah, portofolio berformat PDF/PNG/JPEG/WebP maks 1 MB), mengatur status penerimaan klien (buka/istirahat sementara, tanggal libur, batas maksimal sesi per hari, pertanyaan awal calon klien), serta menautkan rekening bank yang namanya wajib sama dengan nama KTP untuk pencairan saldo siap cair. Saat menerima sesi non-chat dapat menyertakan tautan video/lokasi, mengusulkan jadwal pengganti (*reschedule*), menulis catatan hasil sesi, dan mengirim berkas hasil kerja pada pesanan jasa. Mengubah bidang atau kredensial pada profil terverifikasi memicu verifikasi ulang. Tidak dapat mengubah konsultan lain, menghapus ulasan pelanggan, atau menghapus bukti transaksi.
+- **Konsultan**: mendaftar dengan nomor HP aktif (wajib), mengisi profil (pengalaman boleh `0` tahun untuk lulusan baru, tautan LinkedIn opsional), mengunggah foto wajah profil (wajib), melengkapi data KTP + rekening bank atas nama KTP (wajib), serta mengunggah dokumen bukti tertutup untuk pemeriksaan Admin: foto KTP (wajib), Daftar Riwayat Hidup / CV format PDF (wajib), dan minimal 1 bukti keahlian berupa sertifikat/ijazah atau portofolio/bukti praktik (PDF/PNG/JPEG/WebP maks 1 MB). Konsultan juga mengatur status penerimaan klien (buka/istirahat sementara, tanggal libur, batas maksimal sesi per hari, pertanyaan awal calon klien) serta opsi pencairan otomatis. Saat menerima sesi non-chat dapat menyertakan tautan video/lokasi, mengusulkan jadwal pengganti (*reschedule*), menulis catatan hasil sesi, dan mengirim berkas hasil kerja pada pesanan jasa. Mengubah bidang atau kredensial pada profil terverifikasi memicu verifikasi ulang. Tidak dapat mengubah konsultan lain, menghapus ulasan pelanggan, atau menghapus bukti transaksi.
 - **Admin**: menyetujui, meminta perbaikan, menangguhkan, mengarsipkan, atau memulihkan konsultan; meninjau laporan (sembunyikan konten, nonaktifkan pembuat, atau tolak laporan); mengelola artikel, produk, dan jasa; menonaktifkan pengguna; membatalkan transaksi aktif dengan alasan; melihat antrean pesan dan audit; bertindak sebagai operator untuk profil contoh.
 
 ### Arsip, hapus permanen, dan pengaturan demo

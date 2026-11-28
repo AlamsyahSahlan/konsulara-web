@@ -55,8 +55,8 @@ export function DiagnosisCard({ diagnosis }: { diagnosis: Diagnosis }) {
           <p className="text-xs text-muted">Bidang lain yang mungkin terkait: {diagnosis.others.map((item) => item.category.name).join(", ")}.</p>
         ) : null}
         <p className="text-xs text-muted">
-          {diagnosis.source === "copilot" || diagnosis.source === "gemini"
-            ? `Hasil ini disusun oleh model AI lewat ${diagnosis.source === "gemini" ? "Gemini" : "Copilot SDK"}. Tinjau sebagai hipotesis, bukan penilaian profesional. Konsultan akan menilai kondisi usahamu secara langsung.`
+          {diagnosis.source === "copilot"
+            ? "Hasil ini disusun oleh model AI lewat Copilot SDK. Tinjau sebagai hipotesis, bukan penilaian profesional. Konsultan akan menilai kondisi usahamu secara langsung."
             : "Hasil ini diperoleh dari pencocokan kata kunci (MOCK), bukan penilaian profesional. Konsultan akan menilai kondisi usahamu secara langsung."}
         </p>
       </Card>

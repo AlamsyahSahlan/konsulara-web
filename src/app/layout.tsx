@@ -7,7 +7,6 @@ import { PublicShell } from "@/components/layout/public-shell";
 import { BRAND_DESCRIPTION, BRAND_NAME } from "@/components/brand";
 import { SITE_URL } from "@/lib/site";
 import { OfficeSimulationProvider } from "@/features/office/office-provider";
-import { AgentActivityProvider } from "@/features/agent-registry/activity-provider";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -54,14 +53,12 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang="id" className={`${geistSans.variable} ${geistMono.variable} ${jakarta.variable} ${fraunces.variable} h-full antialiased`}>
-      <body className="min-h-dvh bg-background font-sans text-foreground">
+    <html lang="id" suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} ${jakarta.variable} ${fraunces.variable} h-full antialiased`}>
+      <body suppressHydrationWarning className="min-h-dvh bg-background font-sans text-foreground">
         <OfficeSimulationProvider>
-          <AgentActivityProvider>
           <Suspense fallback={<p role="status" className="p-6 text-sm text-muted">Memuat aplikasi...</p>}>
             <AppFrame publicShell={<PublicShell>{children}</PublicShell>}>{children}</AppFrame>
           </Suspense>
-          </AgentActivityProvider>
         </OfficeSimulationProvider>
       </body>
     </html>

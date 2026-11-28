@@ -15,7 +15,7 @@ import { useAuth } from "@/features/platform/auth-context";
 import { LoginPrompt } from "@/features/platform/require-auth";
 import { upcomingSlots, type SlotRef } from "@/features/sinara/booking";
 import type { CategoryId } from "@/features/sinara/categories";
-import { CHANNEL_LABEL, formatRupiah, type Channel, type Consultant } from "@/features/sinara/consultants";
+import { CHANNEL_LABEL, formatRupiah, SESSION_DURATION_MINUTES, type Channel, type Consultant } from "@/features/sinara/consultants";
 import type { BookingView } from "@/server/platform/bookings";
 import { cn } from "@/lib/cn";
 
@@ -48,7 +48,7 @@ export function BookingPanel({ consultant, categoryId = null }: { consultant: Co
     setError(null);
     try {
       const data = await api<{ booking: BookingView }>("/api/bookings", { method: "POST", body: { consultantId: consultant.id, categoryId, contactName: name, topic, channel, date, time } });
-      router.push(`/invoice/${data.booking.invoice?.id}`);
+      router.push(data.booking.invoice ? `/invoice/${data.booking.invoice.id}` : "/janji");
     } catch (failure) {
       setError(errorText(failure));
       setBusy(false);
@@ -60,7 +60,7 @@ export function BookingPanel({ consultant, categoryId = null }: { consultant: Co
       <div className="space-y-1">
         <h2 id="janji-title" className="font-serif text-xl font-semibold">Buat Janji dengan {consultant.name.replace(/,.*$/, "")}</h2>
         <p className="text-sm text-muted">
-          Tarif {formatRupiah(consultant.priceIdr)} per sesi{consultant.real ? "" : " (tarif contoh)"}. Dana <strong>ditahan aman oleh Konsulara</strong> sampai sesi selesai dan kamu konfirmasi. Pembayaran masih <strong>simulasi</strong>.
+          Tarif {formatRupiah(consultant.priceIdr)} per sesi ({SESSION_DURATION_MINUTES} menit, harga penuh{consultant.real ? "" : ", tarif contoh"}). <strong>Konsultan menyetujui permintaanmu terlebih dahulu</strong>, baru tagihan muncul dengan batas bayar 1 jam. Setelah dibayar, Ruang Chat langsung terbuka dan dana <strong>ditahan aman oleh Konsulara</strong> sampai sesi selesai. Pembayaran masih <strong>simulasi</strong>.
         </p>
       </div>
 
@@ -137,7 +137,7 @@ export function BookingPanel({ consultant, categoryId = null }: { consultant: Co
 
           {error ? <Alert tone="error" title={error} /> : null}
           <div className="flex flex-wrap gap-3">
-            <Button type="submit" size="lg" loading={busy} disabled={!taken}><CalendarCheck aria-hidden className="size-4" /> Pesan dan Lanjut Bayar</Button>
+            <Button type="submit" size="lg" loading={busy} disabled={!taken}><CalendarCheck aria-hidden className="size-4" /> Kirim Permintaan Janji</Button>
             <Link href="/cek-masalah" className={buttonVariants({ variant: "ghost", size: "lg" })}>Belum yakin? Cek masalah dulu</Link>
           </div>
         </form>

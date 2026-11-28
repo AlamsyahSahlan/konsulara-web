@@ -19,6 +19,6 @@ export async function POST(request: Request) {
     }
     const meta = context.query(documentMetaQuerySchema);
     const bytes = await readBinaryBody(request, 1024 * 1024);
-    return { document: addConsultantDocument(requireUser(context), meta, bytes) };
+    return { document: await addConsultantDocument(requireUser(context), meta, bytes) };
   });
 }

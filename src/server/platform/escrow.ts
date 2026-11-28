@@ -6,6 +6,7 @@ import { z } from "zod";
 import { apiLimiter } from "@/server/http/rate-limit";
 import { requireAdminReason } from "@/server/platform/admin-policy";
 import type { SessionUser } from "@/server/platform/auth";
+import { platformConfig } from "@/server/platform/config";
 import { getByOwner, getConsultantSettings, getRecord } from "@/server/platform/consultants";
 import { audit, getDb, newId, nowIso, row, rows, transaction } from "@/server/platform/db";
 import { conflict, forbidden, invalid, notFound, PlatformError } from "@/server/platform/errors";
@@ -14,6 +15,7 @@ import { notify } from "@/server/platform/notify";
 export type EscrowStatus = "ditahan" | "masa_sanggah" | "sengketa" | "siap_cair" | "dicairkan" | "dikembalikan";
 export type EscrowKind = "booking" | "order" | "product";
 export type PayoutStatus = "diproses" | "terkirim" | "ditolak";
+export type PayoutMode = "manual" | "otomatis";
 
 export const ESCROW_GRACE_HOURS = 24;
 
@@ -62,6 +64,7 @@ export type PayoutView = {
   bankAccountNumber: string;
   bankAccountHolder: string;
   status: PayoutStatus;
+  payoutMode: PayoutMode;
   reference: string;
   adminNote: string | null;
   processedAt: string | null;
@@ -86,13 +89,72 @@ export type ConsultantWalletView = {
   completedSessions: number;
   completedOrders: number;
   completedBookSales: number;
+  autoPayoutEnabled: boolean;
+  payoutSystemMode: "auto_simulated" | "manual";
   payouts: PayoutView[];
 };
 
+// Memproses pencairan otomatis langsung bila mode auto_simulated aktif, konsultan terverifikasi,
+// mengaktifkan pencairan otomatis, dan nama rekening sama persis dengan nama KTP.
+function tryAutoPayoutForConsultant(consultantId: string, now = new Date()): PayoutView | null {
+  if (platformConfig().PAYOUT_MODE !== "auto_simulated") return null;
+  const record = getRecord(consultantId);
+  if (!record || record.status !== "verified" || record.archivedAt) return null;
+  const settings = getConsultantSettings(consultantId);
+  if (!settings.autoPayout) return null;
+  if (!settings.legalName || !settings.bankName || !settings.bankAccountNumber || !settings.bankAccountHolder) return null;
+  if (settings.legalName.trim().toLowerCase() !== settings.bankAccountHolder.trim().toLowerCase()) return null;
+
+  const payoutId = newId();
+  const reference = `AUTO-SIM-${randomBytes(4).toString("hex").toUpperCase()}`;
+  const stamp = now.toISOString();
+  const note = "Dicairkan otomatis langsung ke rekening terdaftar setelah dana dilepas (mode simulasi sampai penyedia pembayaran produksi terhubung).";
+  let amount = 0;
+
+  transaction((db) => {
+    const ready = rows<{ kind: EscrowKind; ref_id: string; amount_idr: number }>(
+      db.prepare("SELECT kind, ref_id, amount_idr FROM escrow_holds WHERE consultant_id=? AND status='siap_cair'").all(consultantId),
+    );
+    if (ready.length === 0) return;
+    amount = ready.reduce((acc, item) => acc + item.amount_idr, 0);
+    db.prepare(
+      `INSERT INTO consultant_payouts (id,consultant_id,amount_idr,bank_name,bank_account_number,bank_account_holder,status,payout_mode,reference,admin_note,processed_at,processed_by,created_at)
+       VALUES (?,?,?,?,?,?,'terkirim','otomatis',?,?,?,?,?)`,
+    ).run(payoutId, consultantId, amount, settings.bankName, settings.bankAccountNumber, settings.bankAccountHolder, reference, note, stamp, "sistem-otomatis", stamp);
+    for (const item of ready) {
+      db.prepare("UPDATE escrow_holds SET status='dicairkan', payout_id=?, updated_at=? WHERE kind=? AND ref_id=? AND status='siap_cair'")
+        .run(payoutId, stamp, item.kind, item.ref_id);
+    }
+    audit(record.ownerUserId, "consultant.payout_auto", payoutId, `${consultantId}:${amount}:${reference}`);
+  });
+
+  if (amount <= 0) return null;
+  notify({
+    userId: record.ownerUserId,
+    event: "consultant.payout_auto",
+    title: "Dana dicairkan otomatis ke rekening (simulasi)",
+    body: `Saldo Rp${amount.toLocaleString("id-ID")} ke ${settings.bankName} (${settings.bankAccountNumber} a.n. ${settings.bankAccountHolder}) telah dicairkan otomatis dengan kode ${reference}.`,
+    link: "/portal-konsultan",
+  });
+  return {
+    id: payoutId,
+    amountIdr: amount,
+    bankName: settings.bankName,
+    bankAccountNumber: settings.bankAccountNumber,
+    bankAccountHolder: settings.bankAccountHolder,
+    status: "terkirim",
+    payoutMode: "otomatis",
+    reference,
+    adminNote: note,
+    processedAt: stamp,
+    createdAt: stamp,
+  };
+}
+
 export function releaseMatureEscrow(now = new Date()): number {
   const stamp = now.toISOString();
-  const mature = rows<{ kind: EscrowKind; ref_id: string }>(
-    getDb().prepare("SELECT kind, ref_id FROM escrow_holds WHERE status='masa_sanggah' AND release_after IS NOT NULL AND release_after <= ?").all(stamp),
+  const mature = rows<{ kind: EscrowKind; ref_id: string; consultant_id: string }>(
+    getDb().prepare("SELECT kind, ref_id, consultant_id FROM escrow_holds WHERE status='masa_sanggah' AND release_after IS NOT NULL AND release_after <= ?").all(stamp),
   );
   if (mature.length === 0) return 0;
   transaction((db) => {
@@ -101,6 +163,9 @@ export function releaseMatureEscrow(now = new Date()): number {
         .run(stamp, stamp, item.kind, item.ref_id);
     }
   });
+  for (const consultantId of new Set(mature.map((item) => item.consultant_id))) {
+    tryAutoPayoutForConsultant(consultantId, now);
+  }
   return mature.length;
 }
 
@@ -198,8 +263,9 @@ export function confirmEscrowRelease(user: SessionUser, kind: EscrowKind, refId:
       .run(stamp, stamp, kind, refId);
     audit(user.id, "escrow.release_confirmed", found.invoice_id, `${kind}:${refId}`);
   });
+  const autoPaid = tryAutoPayoutForConsultant(found.consultant_id);
   const consultantOwner = getRecord(found.consultant_id)?.ownerUserId;
-  if (consultantOwner) {
+  if (!autoPaid && consultantOwner) {
     notify({
       userId: consultantOwner,
       event: "escrow.released",
@@ -309,9 +375,10 @@ export function getConsultantWallet(user: SessionUser): ConsultantWalletView {
   const completedBookSales = Number((db.prepare("SELECT COUNT(*) AS n FROM escrow_holds WHERE consultant_id=? AND kind='product' AND status IN ('siap_cair','dicairkan')").get(own.id) as { n: number }).n);
   const pendingPayoutIdr = Number((db.prepare("SELECT COALESCE(SUM(amount_idr),0) AS n FROM consultant_payouts WHERE consultant_id=? AND status='diproses'").get(own.id) as { n: number }).n);
   const transferredPayoutIdr = Number((db.prepare("SELECT COALESCE(SUM(amount_idr),0) AS n FROM consultant_payouts WHERE consultant_id=? AND status='terkirim'").get(own.id) as { n: number }).n);
+  const settings = getConsultantSettings(own.id);
   const payouts = rows<{
     id: string; amount_idr: number; bank_name: string; bank_account_number: string; bank_account_holder: string;
-    status: PayoutStatus; reference: string; admin_note: string | null; processed_at: string | null; created_at: string;
+    status: PayoutStatus; payout_mode?: PayoutMode; reference: string; admin_note: string | null; processed_at: string | null; created_at: string;
   }>(db.prepare("SELECT * FROM consultant_payouts WHERE consultant_id=? ORDER BY created_at DESC LIMIT 20").all(own.id)).map((item) => ({
     id: item.id,
     amountIdr: item.amount_idr,
@@ -319,6 +386,7 @@ export function getConsultantWallet(user: SessionUser): ConsultantWalletView {
     bankAccountNumber: item.bank_account_number,
     bankAccountHolder: item.bank_account_holder,
     status: item.status,
+    payoutMode: item.payout_mode ?? "manual",
     reference: item.reference,
     adminNote: item.admin_note ?? null,
     processedAt: item.processed_at ?? null,
@@ -335,6 +403,8 @@ export function getConsultantWallet(user: SessionUser): ConsultantWalletView {
     completedSessions,
     completedOrders,
     completedBookSales,
+    autoPayoutEnabled: settings.autoPayout,
+    payoutSystemMode: platformConfig().PAYOUT_MODE,
     payouts,
   };
 }
@@ -357,9 +427,11 @@ export function requestConsultantPayout(user: SessionUser): { payout: PayoutView
   if (settings.legalName.trim().toLowerCase() !== settings.bankAccountHolder.trim().toLowerCase()) {
     throw invalid("Nama pemilik rekening bank harus sama persis dengan nama lengkap sesuai KTP untuk mencegah akun palsu.");
   }
+  const useAuto = platformConfig().PAYOUT_MODE === "auto_simulated" && settings.autoPayout;
   const payoutId = newId();
-  const reference = `REQ-${randomBytes(4).toString("hex").toUpperCase()}`;
+  const reference = `${useAuto ? "AUTO-SIM" : "REQ"}-${randomBytes(4).toString("hex").toUpperCase()}`;
   const stamp = nowIso();
+  const autoNote = useAuto ? "Dicairkan otomatis ke rekening terdaftar (mode simulasi sampai penyedia pembayaran produksi terhubung)." : null;
   let total = 0;
   transaction((db) => {
     const ready = rows<{ kind: EscrowKind; ref_id: string; amount_idr: number }>(
@@ -368,34 +440,137 @@ export function requestConsultantPayout(user: SessionUser): { payout: PayoutView
     if (ready.length === 0) throw conflict("Belum ada saldo siap cair. Dana sesi berjalan atau dalam masa konfirmasi belum dapat ditarik.");
     total = ready.reduce((acc, item) => acc + item.amount_idr, 0);
     db.prepare(
-      `INSERT INTO consultant_payouts (id,consultant_id,amount_idr,bank_name,bank_account_number,bank_account_holder,status,reference,created_at)
-       VALUES (?,?,?,?,?,?,'diproses',?,?)`,
-    ).run(payoutId, own.id, total, settings.bankName, settings.bankAccountNumber, settings.bankAccountHolder, reference, stamp);
+      `INSERT INTO consultant_payouts (id,consultant_id,amount_idr,bank_name,bank_account_number,bank_account_holder,status,payout_mode,reference,admin_note,processed_at,processed_by,created_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    ).run(
+      payoutId, own.id, total, settings.bankName, settings.bankAccountNumber, settings.bankAccountHolder,
+      useAuto ? "terkirim" : "diproses", useAuto ? "otomatis" : "manual", reference, autoNote,
+      useAuto ? stamp : null, useAuto ? "sistem-otomatis" : null, stamp,
+    );
     for (const item of ready) {
       db.prepare("UPDATE escrow_holds SET status='dicairkan', payout_id=?, updated_at=? WHERE kind=? AND ref_id=? AND status='siap_cair'")
         .run(payoutId, stamp, item.kind, item.ref_id);
     }
-    audit(user.id, "consultant.payout_request", payoutId, `${total}:${reference}`);
+    audit(user.id, useAuto ? "consultant.payout_auto" : "consultant.payout_request", payoutId, `${total}:${reference}`);
   });
-  notify({
-    userId: user.id,
-    event: "consultant.payout_request",
-    title: "Permintaan pencairan dana menunggu transfer Admin",
-    body: `Permintaan pencairan Rp${total.toLocaleString("id-ID")} ke ${settings.bankName} (${settings.bankAccountNumber}) tercatat dengan kode ${reference} dan sedang menunggu konfirmasi transfer Admin.`,
-    link: "/portal-konsultan",
-  });
-  for (const admin of rows<{ id: string }>(getDb().prepare("SELECT id FROM users WHERE role='admin' AND status='active'").all())) {
+  if (useAuto) {
     notify({
-      userId: admin.id,
-      event: "admin.payout_pending",
-      title: "Permintaan pencairan saldo konsultan",
-      body: `${own.name} mengajukan pencairan Rp${total.toLocaleString("id-ID")} ke ${settings.bankName} (${settings.bankAccountNumber}).`,
-      link: "/admin",
-      whatsapp: true,
+      userId: user.id,
+      event: "consultant.payout_auto",
+      title: "Dana dicairkan otomatis (simulasi)",
+      body: `Saldo Rp${total.toLocaleString("id-ID")} ke ${settings.bankName} (${settings.bankAccountNumber}) telah diproses otomatis dengan kode ${reference} (mode simulasi).`,
+      link: "/portal-konsultan",
     });
+  } else {
+    notify({
+      userId: user.id,
+      event: "consultant.payout_request",
+      title: "Permintaan pencairan dana menunggu pemeriksaan Admin",
+      body: `Permintaan pencairan Rp${total.toLocaleString("id-ID")} ke ${settings.bankName} (${settings.bankAccountNumber}) tercatat dengan kode ${reference} dan menunggu pemeriksaan Admin.`,
+      link: "/portal-konsultan",
+    });
+    for (const admin of rows<{ id: string }>(getDb().prepare("SELECT id FROM users WHERE role='admin' AND status='active'").all())) {
+      notify({
+        userId: admin.id,
+        event: "admin.payout_pending",
+        title: "Permintaan pencairan saldo konsultan",
+        body: `${own.name} mengajukan pencairan Rp${total.toLocaleString("id-ID")} ke ${settings.bankName} (${settings.bankAccountNumber}).`,
+        link: "/admin",
+        whatsapp: true,
+      });
+    }
   }
   const wallet = getConsultantWallet(user);
   return { payout: wallet.payouts[0], wallet };
+}
+
+export type AutoPayoutBatchResult = {
+  processed: number;
+  totalIdr: number;
+  skipped: Array<{ consultantId: string; consultantName: string; reason: string }>;
+  payouts: PayoutView[];
+};
+
+export function processScheduledAutoPayouts(actor: SessionUser, now = new Date()): AutoPayoutBatchResult {
+  if (actor.role !== "admin") throw forbidden("Hanya admin yang dapat menjalankan proses pencairan otomatis.");
+  if (platformConfig().PAYOUT_MODE !== "auto_simulated") {
+    throw conflict("Mode pencairan otomatis sedang nonaktif (PAYOUT_MODE=manual).");
+  }
+  releaseMatureEscrow(now);
+  const stamp = now.toISOString();
+  const candidates = rows<{ consultant_id: string; name: string; owner_user_id: string }>(
+    getDb().prepare(
+      `SELECT DISTINCT e.consultant_id, c.name, c.owner_user_id
+       FROM escrow_holds e
+       JOIN consultants c ON c.id = e.consultant_id
+       WHERE e.status='siap_cair' AND c.status='verified' AND c.archived_at IS NULL`,
+    ).all(),
+  );
+
+  const skipped: AutoPayoutBatchResult["skipped"] = [];
+  const payouts: PayoutView[] = [];
+  let totalIdr = 0;
+
+  for (const candidate of candidates) {
+    const settings = getConsultantSettings(candidate.consultant_id);
+    if (!settings.autoPayout) {
+      skipped.push({ consultantId: candidate.consultant_id, consultantName: candidate.name, reason: "Konsultan menonaktifkan pencairan otomatis." });
+      continue;
+    }
+    if (!settings.legalName || !settings.bankName || !settings.bankAccountNumber || !settings.bankAccountHolder) {
+      skipped.push({ consultantId: candidate.consultant_id, consultantName: candidate.name, reason: "Data rekening bank atau nama KTP belum lengkap." });
+      continue;
+    }
+    if (settings.legalName.trim().toLowerCase() !== settings.bankAccountHolder.trim().toLowerCase()) {
+      skipped.push({ consultantId: candidate.consultant_id, consultantName: candidate.name, reason: "Nama pemilik rekening tidak sama dengan nama KTP." });
+      continue;
+    }
+    const payoutId = newId();
+    const reference = `AUTO-SIM-${randomBytes(4).toString("hex").toUpperCase()}`;
+    const note = "Diproses otomatis terjadwal (mode simulasi sampai penyedia pembayaran produksi terhubung).";
+    let amount = 0;
+    transaction((db) => {
+      const ready = rows<{ kind: EscrowKind; ref_id: string; amount_idr: number }>(
+        db.prepare("SELECT kind, ref_id, amount_idr FROM escrow_holds WHERE consultant_id=? AND status='siap_cair'").all(candidate.consultant_id),
+      );
+      if (ready.length === 0) return;
+      amount = ready.reduce((acc, item) => acc + item.amount_idr, 0);
+      db.prepare(
+        `INSERT INTO consultant_payouts (id,consultant_id,amount_idr,bank_name,bank_account_number,bank_account_holder,status,payout_mode,reference,admin_note,processed_at,processed_by,created_at)
+         VALUES (?,?,?,?,?,?,'terkirim','otomatis',?,?,?,?,?)`,
+      ).run(payoutId, candidate.consultant_id, amount, settings.bankName, settings.bankAccountNumber, settings.bankAccountHolder, reference, note, stamp, "sistem-otomatis", stamp);
+      for (const item of ready) {
+        db.prepare("UPDATE escrow_holds SET status='dicairkan', payout_id=?, updated_at=? WHERE kind=? AND ref_id=? AND status='siap_cair'")
+          .run(payoutId, stamp, item.kind, item.ref_id);
+      }
+      audit(actor.id, "consultant.payout_auto_batch", payoutId, `${candidate.consultant_id}:${amount}:${reference}`);
+    });
+    if (amount > 0) {
+      totalIdr += amount;
+      payouts.push({
+        id: payoutId,
+        amountIdr: amount,
+        bankName: settings.bankName,
+        bankAccountNumber: settings.bankAccountNumber,
+        bankAccountHolder: settings.bankAccountHolder,
+        status: "terkirim",
+        payoutMode: "otomatis",
+        reference,
+        adminNote: note,
+        processedAt: stamp,
+        createdAt: stamp,
+      });
+      notify({
+        userId: candidate.owner_user_id,
+        event: "consultant.payout_auto",
+        title: "Dana dicairkan otomatis (simulasi)",
+        body: `Saldo Rp${amount.toLocaleString("id-ID")} ke ${settings.bankName} (${settings.bankAccountNumber}) telah dicairkan otomatis dengan kode ${reference} (mode simulasi).`,
+        link: "/portal-konsultan",
+      });
+    }
+  }
+
+  return { processed: payouts.length, totalIdr, skipped, payouts };
 }
 
 export const payoutDecisionSchema = z.strictObject({
@@ -426,7 +601,7 @@ export function listPayoutsForAdmin(admin: SessionUser, status?: PayoutStatus): 
   return rows<{
     id: string; consultant_id: string; consultant_name: string; legal_name: string; identity_number_masked: string;
     amount_idr: number; bank_name: string; bank_account_number: string; bank_account_holder: string;
-    status: PayoutStatus; reference: string; admin_note: string | null; processed_at: string | null; created_at: string;
+    status: PayoutStatus; payout_mode?: PayoutMode; reference: string; admin_note: string | null; processed_at: string | null; created_at: string;
   }>(raw).map((item) => ({
     id: item.id,
     consultantId: item.consultant_id,
@@ -438,6 +613,7 @@ export function listPayoutsForAdmin(admin: SessionUser, status?: PayoutStatus): 
     bankAccountNumber: item.bank_account_number,
     bankAccountHolder: item.bank_account_holder,
     status: item.status,
+    payoutMode: item.payout_mode ?? "manual",
     reference: item.reference,
     adminNote: item.admin_note ?? null,
     processedAt: item.processed_at ?? null,

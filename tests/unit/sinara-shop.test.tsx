@@ -211,7 +211,8 @@ describe("halaman Toko", () => {
     expect(screen.getByRole("search")).toBeTruthy();
     expect(await loaded()).toHaveLength(PRODUCTS.length);
     const categories = within(screen.getByRole("heading", { name: "Kategori" }).closest("section") as HTMLElement);
-    expect(categories.getAllByRole("link")).toHaveLength(PRODUCT_CATEGORIES.length + 2);
+    expect(categories.getAllByRole("link")).toHaveLength(PRODUCT_CATEGORIES.length + 1);
+    expect(categories.queryByRole("link", { name: "Lihat Semua" })).toBeNull();
     expect(screen.getByRole("status").textContent).toContain(`${PRODUCTS.length} buku`);
     expect(screen.getAllByRole("link", { name: /^Lihat detail/ })).toHaveLength(PRODUCTS.length);
     expect(document.querySelectorAll('article svg[viewBox="0 0 200 150"]')).toHaveLength(PRODUCTS.length);
@@ -269,14 +270,13 @@ describe("halaman Toko", () => {
     expect(router.push).toHaveBeenLastCalledWith("/toko?kategori=keuangan&jenis=fisik");
   });
 
-  it("menambah ke keranjang mengubah tombol, lencana keranjang, dan memberi kabar", async () => {
+  it("menambah ke keranjang mengubah tombol dan memberi kabar tanpa tombol keranjang dobel", async () => {
     render(<TokoPage />);
     await loaded();
-    expect(screen.getByRole("link", { name: "Keranjang kosong" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Tambah Menetapkan Harga Jual dan Menghitung Titik Impas ke keranjang" }));
     expect(screen.getByRole("alert").textContent).toContain("ditambahkan ke keranjang");
     expect(screen.getByRole("link", { name: "Menetapkan Harga Jual dan Menghitung Titik Impas sudah di keranjang, buka keranjang" }).getAttribute("href")).toBe("/toko/keranjang");
-    expect(screen.getByRole("link", { name: "Keranjang, 1 barang" })).toBeTruthy();
+    expect(getCartLines()).toEqual([{ id: "harga-jual-titik-impas", qty: 1 }]);
   });
 
   it("memberi tahu bila keranjang penuh", async () => {

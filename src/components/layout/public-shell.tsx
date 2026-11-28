@@ -37,7 +37,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
             <div className="space-y-3">
               <Link href="/" aria-label="Konsulara, ke beranda" className="inline-block rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"><Brand tone="light" /></Link>
               <p className="max-w-sm text-sm leading-relaxed text-white/80">
-                Temukan masalah bisnismu, lalu terhubung dengan konsultan yang tepat. Agen AI berjalan dalam mode MOCK atau Copilot, pembayaran masih simulasi, dan profil konsultan bertanda &quot;Profil contoh&quot; adalah data fiktif.
+                Temukan masalah bisnismu dan terhubung dengan konsultan yang tepat. Profil bertanda &quot;Profil contoh&quot; adalah data peragaan.
               </p>
             </div>
             <nav aria-label="Layanan" className="space-y-2 text-sm">

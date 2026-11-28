@@ -144,9 +144,9 @@ export function createSeedSimulation(): SimulationState {
     seedTask("campaign-ideas", "seed-campaign", -30, "running", null),
   ];
   const events: ActivityEvent[] = [
-    { id: "evt-seed-3", at: -30, agentId: "marketing", message: "Menerima tugas: Menyusun ide kampanye", tone: "info" },
-    { id: "evt-seed-2", at: -30, agentId: "manager", message: "Menerima tugas: Menyusun rencana kerja", tone: "info" },
-    { id: "evt-seed-1", at: -45, agentId: "analytics", message: "Tugas selesai: Menghitung ringkasan metrik", tone: "success" },
+    { id: "evt-seed-3", at: -30, agentId: "marketing", message: "Menerima tugas: Menyusun promosi jasa konsultan", tone: "info" },
+    { id: "evt-seed-2", at: -30, agentId: "manager", message: "Menerima tugas: Mencocokkan masalah dengan konsultan", tone: "info" },
+    { id: "evt-seed-1", at: -45, agentId: "analytics", message: "Tugas selesai: Menjawab pertanyaan pengguna", tone: "success" },
   ];
   return {
     clockSec: 0,

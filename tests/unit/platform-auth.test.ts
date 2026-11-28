@@ -28,7 +28,7 @@ describe("konfigurasi dan basis data", () => {
   it("membuat file platform.sqlite bermigrasi dan konsisten saat dibuka ulang", () => {
     const file = join(platformConfig().dataDir, "platform.sqlite");
     const db = getDb();
-    expect((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(8);
+    expect((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(10);
     expect((db.prepare("PRAGMA foreign_keys").get() as { foreign_keys: number }).foreign_keys).toBe(1);
     const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as { name: string }[]).map((item) => item.name);
     for (const table of ["users", "sessions", "consultants", "bookings", "invoices", "orders", "questions", "answers", "conversations", "messages", "reviews", "notifications", "reports", "articles", "audit_log", "product_orders", "product_order_items", "product_digital_files", "consultant_settings", "consultant_documents", "escrow_holds", "consultant_payouts", "booking_details", "order_deliverables", "subscriptions", "password_resets"]) expect(tables).toContain(table);
@@ -44,6 +44,7 @@ describe("konfigurasi dan basis data", () => {
     expect(() => platformConfig({ ADMIN_EMAIL: "bukan-email" })).toThrow();
     expect(() => platformConfig({ ADMIN_PASSWORD: "pendek" })).toThrow();
     expect(platformConfig({}).SESSION_DAYS).toBe(14);
+    expect(platformConfig({}).BOOKING_PAYMENT_MINUTES).toBe(60);
     expect(platformConfig({ PLATFORM_DATA_DIR: "X" }).dataDir).toBe("X");
   });
 });
@@ -111,6 +112,21 @@ describe("registrasi dan sesi", () => {
     expect(await signup(new TestClient(), { email: "bukan-email" })).toMatchObject({ status: 422 });
     expect((await signup(new TestClient(), { phone: "12345" })).json.error.message).toContain("Nomor HP");
     expect((await signup(new TestClient(), { name: "A" })).status).toBe(422);
+  });
+
+  it("mewajibkan nomor HP aktif khusus untuk pendaftaran dan pembaruan akun konsultan", async () => {
+    const missingPhone = await signup(new TestClient(), { role: "konsultan" });
+    expect(missingPhone.status).toBe(422);
+    expect(missingPhone.json.error.message).toContain("wajib");
+
+    const consultant = new TestClient();
+    const ok = await signup(consultant, { role: "konsultan", phone: "081234567890" });
+    expect(ok.status).toBe(201);
+    expect(ok.json.user.phone).toBe("081234567890");
+
+    const clearPhone = await consultant.call(patchAccount, "PATCH", "/api/auth/account", { name: "Konsultan Aktif", phone: "" });
+    expect(clearPhone.status).toBe(422);
+    expect(clearPhone.json.error.message).toContain("wajib");
   });
 
   it("registrasi menolak permintaan lintas-origin, tanpa Origin, dan media type salah", async () => {

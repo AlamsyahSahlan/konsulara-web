@@ -58,9 +58,9 @@ export function PhotoUploader({ record, onDone }: { record: ConsultantRecord; on
     <div className="flex flex-wrap items-center gap-4">
       <ConsultantAvatar name={record.name} id={record.id} size="lg" photoUrl={record.photoUrl ? `${record.photoUrl}?v=${version}` : null} />
       <div className="space-y-1.5">
-        <label htmlFor="foto-profil" className="text-sm font-medium">Foto profil</label>
+        <label htmlFor="foto-profil" className="text-sm font-medium">Foto wajah profil (wajib sebelum disetujui admin)</label>
         <input id="foto-profil" type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={(event) => { void pick(event.target.files?.[0]); event.target.value = ""; }} className="block text-sm" />
-        <p className="text-xs text-muted">Foto dipotong persegi dan dikecilkan otomatis. Gunakan foto wajah yang sopan. Tanpa foto, profilmu memakai ilustrasi.</p>
+        <p className="text-xs text-muted">Foto dipotong persegi dan dikecilkan otomatis. Gunakan foto wajah yang rapi dan sopan agar klien yakin dengan identitasmu.</p>
         {message ? <p role={message.tone === "error" ? "alert" : "status"} className={message.tone === "error" ? "text-xs text-danger" : "text-xs text-success"}>{message.text}</p> : null}
       </div>
     </div>
@@ -138,8 +138,8 @@ export function ApplicationForm({ record, onSaved, userName }: { record: Consult
           </div>
         </fieldset>
         <div className="grid gap-4 sm:grid-cols-3">
-          {field("p-pengalaman", "Pengalaman (tahun)", <Input id="p-pengalaman" type="number" min={0} max={60} value={form.experienceYears} onChange={(event) => setForm({ ...form, experienceYears: event.target.value })} />)}
-          {field("p-tarif", "Tarif per sesi (Rp)", <Input id="p-tarif" type="number" min={10000} step={5000} value={form.priceIdr} onChange={(event) => setForm({ ...form, priceIdr: event.target.value })} />)}
+          {field("p-pengalaman", "Pengalaman (tahun)", <Input id="p-pengalaman" type="number" min={0} max={60} value={form.experienceYears} onChange={(event) => setForm({ ...form, experienceYears: event.target.value })} />, "Wajib diisi. Boleh 0 jika baru lulus (fresh graduate).")}
+          {field("p-tarif", "Tarif per sesi (Rp)", <Input id="p-tarif" type="number" min={10000} step={5000} value={form.priceIdr} onChange={(event) => setForm({ ...form, priceIdr: event.target.value })} />, "Wajib diisi. Harga penuh untuk 1 sesi 60 menit (tanpa paket diskon). Contoh: 75000 atau 150000.")}
           {field("p-kota", "Kota", <Input id="p-kota" value={form.city} maxLength={60} onChange={(event) => setForm({ ...form, city: event.target.value })} />)}
         </div>
         <div className="flex flex-wrap gap-6">
@@ -160,8 +160,8 @@ export function ApplicationForm({ record, onSaved, userName }: { record: Consult
           </div>
         </fieldset>
         {field("p-jam", "Jam sesi (pisahkan dengan koma)", <Input id="p-jam" value={form.slots} onChange={(event) => setForm({ ...form, slots: event.target.value })} />, "Format 24 jam HH:MM, misalnya 09:00, 13:00, 16:00 (maksimal 8). Waktu setempat.")}
-        {field("p-kredensial", "Bukti keahlian, pendidikan, atau pengalaman nyata (wajib untuk verifikasi)", <Textarea id="p-kredensial" rows={3} value={form.credentialsNote} maxLength={600} onChange={(event) => setForm({ ...form, credentialsNote: event.target.value })} placeholder="Contoh: Lulusan S1 Akuntansi Unhas (2018), Sertifikat Brevet A/B, 5 tahun mendampingi pembukuan 20+ UMKM kuliner di Makassar." />, "Wajib diisi jujur dan jelas agar pelanggan tidak dirugikan konsultan palsu. Hanya dilihat admin untuk pemeriksaan, tidak ditampilkan publik.")}
-        {field("p-url", "Tautan bukti profesional (LinkedIn, portofolio, atau situs resmi)", <Input id="p-url" type="url" value={form.profileUrl} maxLength={200} onChange={(event) => setForm({ ...form, profileUrl: event.target.value })} placeholder="https://www.linkedin.com/in/..." />, "Sangat disarankan agar admin dapat mencocokkan identitas dan rekam jejak aslimu. Hanya dilihat admin.")}
+        {field("p-kredensial", "Bukti keahlian, pendidikan, atau pengalaman nyata (wajib untuk verifikasi)", <Textarea id="p-kredensial" rows={3} value={form.credentialsNote} maxLength={600} onChange={(event) => setForm({ ...form, credentialsNote: event.target.value })} placeholder="Contoh berpengalaman: Manajer Keuangan 5 tahun, mendampingi pembukuan 20+ UMKM kuliner. Contoh lulusan baru: Lulusan S1 Manajemen (2026), sertifikat pelatihan pemasaran digital, proyek pendampingan kedai kopi kampus." />, "Wajib diisi jujur. Lulusan baru boleh menuliskan ijazah, sertifikat pelatihan, atau proyek kuliah. Hanya dilihat admin untuk pemeriksaan, tidak ditampilkan publik.")}
+        {field("p-url", "Tautan LinkedIn atau situs resmi (opsional)", <Input id="p-url" type="url" value={form.profileUrl} maxLength={200} onChange={(event) => setForm({ ...form, profileUrl: event.target.value })} placeholder="https://www.linkedin.com/in/budisantoso" />, "Opsional (tidak wajib). Jika punya akun LinkedIn atau situs portofolio, tautan ini membantu admin memeriksa rekam jejakmu lebih cepat. Hanya dilihat admin.")}
         {error ? <Alert tone="error" title={error} /> : null}
         {saved ? <Alert tone="success" title={record ? "Perubahan disimpan" : "Pengajuan terkirim. Admin akan memverifikasi profilmu."} /> : null}
         <Button type="submit" size="lg" loading={busy}>{record ? "Simpan perubahan" : "Kirim untuk diverifikasi"}</Button>

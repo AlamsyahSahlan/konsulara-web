@@ -78,3 +78,32 @@ it("context lost menampilkan error dan tombol muat ulang memasang ulang scene", 
   expect(screen.queryByText("Tampilan 3D berhenti")).toBeNull();
   expect(screen.getByRole("button", { name: "Simulasikan context lost" })).toBeTruthy();
 });
+
+it("menampilkan urutan langkah agen di bagian atas dan mengarahkan kamera saat langkah diklik", () => {
+  mountOffice();
+  const nav = screen.getByRole("navigation", { name: "Urutan alur kerja agen" });
+  const buttons = Array.from(nav.querySelectorAll("button"));
+  expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual([
+    "Langkah 1: CHIKA (Chat Awal)",
+    "Langkah 2: DIKA (Diagnosa)",
+    "Langkah 3: ARA (Pengarah)",
+    "Langkah 4: JADI (Jadwal)",
+    "Langkah 5: LAPA (Ringkasan & PDF)",
+    "Langkah 6: PROMA (Promosi Konsultan)",
+  ]);
+  fireEvent.click(buttons[1]);
+  expect(buttons[1].getAttribute("aria-current")).toBe("step");
+  expect(screen.getByRole("heading", { name: "DIKA Diagnosa" })).toBeTruthy();
+  expect(scene.props?.cameraCommand.target).toEqual({ kind: "agent", agentId: "research" });
+  expect(screen.queryByRole("link", { name: "Lihat detail agen" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Lihat tugas terkait" })).toBeNull();
+  expect(screen.getByRole("link", { name: "Buka Cek Masalah" }).getAttribute("href")).toBe("/cek-masalah");
+});
+
+it("memfilter daftar agen di laci tidak menghilangkan karakter agen lain di kantor 3D", () => {
+  mountOffice();
+  fireEvent.click(screen.getByRole("button", { name: "Daftar agen" }));
+  fireEvent.click(screen.getByRole("button", { name: "Berkolaborasi" }));
+  expect(screen.getByText("Menampilkan 1 dari 6 agen di daftar")).toBeTruthy();
+  expect(scene.props?.visibleAgentIds.size).toBe(6);
+});

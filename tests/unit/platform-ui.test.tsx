@@ -97,14 +97,23 @@ describe("masuk dan daftar", () => {
     expect(await screen.findByText("Kata sandi berhasil diperbarui")).toBeTruthy();
   });
 
-  it("tautan next dari luar situs diabaikan", async () => {
+  it("tautan next dari luar situs diabaikan dan diarahkan ke halaman peran bawaan", async () => {
     nav.search = new URLSearchParams("next=//jahat.example");
     respond("POST /api/auth/login", () => ({ user: USER }));
     render(wrap(<LoginForm />));
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "budi@contoh.test" } });
     fireEvent.change(screen.getByLabelText("Kata sandi"), { target: { value: "KataSandi12345" } });
     fireEvent.click(screen.getByRole("button", { name: "Masuk" }));
-    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/konsultan"));
+  });
+
+  it("konsultan yang masuk tanpa tujuan diarahkan ke portal konsultan", async () => {
+    respond("POST /api/auth/login", () => ({ user: { ...USER, role: "konsultan" } }));
+    render(wrap(<LoginForm />));
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "sari@konsulara.test" } });
+    fireEvent.change(screen.getByLabelText("Kata sandi"), { target: { value: "KonsultanPass123" } });
+    fireEvent.click(screen.getByRole("button", { name: "Masuk" }));
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/portal-konsultan"));
   });
 
   it("admin yang masuk tanpa tujuan diarahkan ke dashboard admin", async () => {
@@ -116,10 +125,10 @@ describe("masuk dan daftar", () => {
     await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/admin"));
   });
 
-  it("pengguna yang sudah masuk dialihkan dari halaman masuk", async () => {
+  it("pengguna yang sudah masuk dialihkan dari halaman masuk sesuai perannya", async () => {
     signIn();
     render(wrap(<LoginForm />));
-    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/konsultan"));
   });
 
   it("admin yang sudah masuk dialihkan ke dashboard admin, bukan ke beranda", async () => {
@@ -260,7 +269,7 @@ describe("invoice dan pembayaran simulasi", () => {
     fireEvent.click(screen.getByRole("button", { name: /Lanjut dengan Transfer bank/ }));
     expect(await screen.findByText("Instruksi pembayaran (SIMULASI)")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Tandai sudah dibayar (simulasi)" }));
-    expect(await screen.findByText("Pembayaran tercatat. Menunggu konfirmasi konsultan.")).toBeTruthy();
+    expect(await screen.findByText("Pembayaran tercatat. Sesi terkonfirmasi & Ruang Chat terbuka.")).toBeTruthy();
     expect(screen.getByText("Dibayar (simulasi)")).toBeTruthy();
     expect(screen.queryByText("Pilih metode pembayaran")).toBeNull();
     expect(screen.getByRole("link", { name: "Ke Janji Saya" }).getAttribute("href")).toBe("/janji");
@@ -380,8 +389,14 @@ describe("dashboard admin", () => {
   const consultant = {
     id: "k-1", name: "Sari Dewi", title: "Konsultan Keuangan", status: "pending", categories: ["keuangan"], experienceYears: 6, priceIdr: 150000, city: "Bandung", bio: "Bio singkat konsultan.",
     credentialsNote: "Praktisi keuangan sembilan tahun.", profileUrl: null, rejectionReason: null, createdAt: "2026-10-27T01:00:00.000Z", updatedAt: "2026-10-27T01:00:00.000Z",
+    ownerPhone: "081234567890", photoUrl: "/api/consultants/k-1/photo",
     legalName: "Sari Dewi", identityNumberMasked: "3273********0001",
-    documents: [{ id: "d1", kind: "ktp", label: "KTP", mime: "image/png", sizeBytes: 120, createdAt: "2026-10-27T01:00:00.000Z" }],
+    bankName: "BCA", bankAccountNumberMasked: "12****7890", bankAccountHolder: "Sari Dewi", hasBankAccount: true,
+    documents: [
+      { id: "d1", kind: "ktp", label: "KTP", mime: "image/png", sizeBytes: 120, createdAt: "2026-10-27T01:00:00.000Z" },
+      { id: "d2", kind: "cv", label: "CV Sari Dewi", mime: "application/pdf", sizeBytes: 240, createdAt: "2026-10-27T01:00:00.000Z" },
+      { id: "d3", kind: "sertifikat", label: "Sertifikat Akuntansi", mime: "application/pdf", sizeBytes: 180, createdAt: "2026-10-27T01:00:00.000Z" },
+    ],
   };
 
   it("menyetujui konsultan dan menolak laporan dengan keputusan tercatat", async () => {

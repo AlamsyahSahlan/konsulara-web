@@ -9,7 +9,7 @@ function scoreOf(id: string, share: number): CategoryScore | null {
 
 // Mengubah keluaran model menjadi Diagnosis yang sama dengan jalur MOCK. Konsultan selalu dipilih
 // dari katalog aplikasi, bukan oleh model, sehingga tidak ada konsultan karangan.
-export function diagnosisFromAI(result: ConsultResult, source: "copilot" | "gemini" = "copilot"): Diagnosis | null {
+export function diagnosisFromAI(result: ConsultResult, source: "copilot" = "copilot"): Diagnosis | null {
   const primary = result.categoryId === "unknown" ? null : scoreOf(result.categoryId, 1);
   if (!primary) return null;
   const others = result.relatedCategoryIds

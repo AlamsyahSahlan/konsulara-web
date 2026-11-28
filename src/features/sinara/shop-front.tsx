@@ -75,10 +75,7 @@ function CategoryGrid({ active, counts, sort, kind }: { active: ShopCategory; co
   ];
   return (
     <section aria-labelledby="toko-kategori" className="space-y-4">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 id="toko-kategori" className="font-serif text-2xl font-semibold">Kategori</h2>
-        <Link href="/toko" className={cn("rounded-md text-sm font-bold text-brand underline-offset-4 hover:underline", FOCUS)}>Lihat Semua</Link>
-      </div>
+      <h2 id="toko-kategori" className="font-serif text-2xl font-semibold">Kategori</h2>
       <ul className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         {items.map((item) => {
           const selected = active === item.id;
@@ -150,20 +147,6 @@ export function ProductCard({ product, qty, onAdd }: { product: ProductItem; qty
   );
 }
 
-export function CartLink({ count, className }: { count: number; className?: string }) {
-  return (
-    <Link
-      href="/toko/keranjang"
-      aria-label={count > 0 ? `Keranjang, ${count} barang` : "Keranjang kosong"}
-      className={cn("inline-flex min-h-10 items-center gap-2 rounded-full bg-accent px-4 py-2 text-sm font-bold text-accent-foreground shadow-sm transition-colors hover:bg-accent-hover", FOCUS, className)}
-    >
-      <ShoppingCart aria-hidden className="size-4" />
-      <span>Keranjang</span>
-      {count > 0 ? <span aria-hidden className="min-w-5 rounded-full bg-brand px-1.5 text-center text-xs font-bold leading-5 text-white">{count}</span> : null}
-    </Link>
-  );
-}
-
 export function addNotice(title: string, result: CartAddResult): string {
   if (result === "added" || result === "increased") return `${title} ditambahkan ke keranjang.`;
   if (result === "max") return `Jumlah maksimal ${PRODUCT_QTY_MAX} untuk satu buku.`;
@@ -202,12 +185,9 @@ export function ShopFront() {
             <h1 id="toko-judul" className="font-serif text-3xl font-semibold tracking-tight sm:text-4xl">Toko Konsulara</h1>
             <p className="mt-1 text-lg text-white/90">Buku konsultasi dan pengembangan bisnis pilihan kurasi admin</p>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <p className="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-sm font-medium ring-1 ring-white/30">
-              <Sparkles aria-hidden className="size-4 text-[#e9c36e]" /> Gratis ongkir untuk belanja buku cetak mulai Rp150.000
-            </p>
-            <CartLink count={cart.count} />
-          </div>
+          <p className="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-sm font-medium ring-1 ring-white/30">
+            <Sparkles aria-hidden className="size-4 text-[#e9c36e]" /> Gratis ongkir untuk belanja buku cetak mulai Rp150.000
+          </p>
         </div>
         <div className="mt-6">
           <ShopSearch key={q} initial={q} category={category} sort={sort} kind={kind} />

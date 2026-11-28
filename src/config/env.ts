@@ -1,7 +1,7 @@
 import "server-only";
 
 import { z } from "zod";
-import { copilotModelIdSchema, DEFAULT_COPILOT_MODEL, GEMINI_AI_MODEL } from "@/features/analyses/ai-contract";
+import { copilotModelIdSchema, DEFAULT_COPILOT_MODEL } from "@/features/analyses/ai-contract";
 
 const serverEnvSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -12,9 +12,6 @@ const serverEnvSchema = z.object({
   AI_PROVIDER: z.enum(["mock", "copilot"], { error: "Hanya mock atau copilot yang didukung. Provider berbasis API key tidak lagi digunakan." }).default("mock"),
   COPILOT_MODEL: copilotModelIdSchema.default(DEFAULT_COPILOT_MODEL),
   COPILOT_USAGE_CONFIRMED: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
-  // Hanya untuk Chat Agen (mode Gemini). Analisis bisnis tetap memakai AI_PROVIDER.
-  GEMINI_API_KEY: z.string().trim().min(20, "GEMINI_API_KEY tampak tidak lengkap.").max(200).optional(),
-  GEMINI_MODEL: z.string().regex(/^[a-zA-Z0-9._-]{1,100}$/, "GEMINI_MODEL hanya boleh huruf, angka, titik, garis bawah, atau strip.").default(GEMINI_AI_MODEL),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;

@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { BookingPanel } from "@/features/sinara/booking-panel";
 import { findCategory, type CategoryId } from "@/features/sinara/categories";
 import { ConsultantAvatar } from "@/features/sinara/consultant-card";
-import { formatRupiah, type Consultant } from "@/features/sinara/consultants";
+import { formatRupiah, SESSION_DURATION_MINUTES, type Consultant } from "@/features/sinara/consultants";
 import { ReviewsList } from "@/features/sinara/reviews-list";
 
 const DAY_NAMES = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
@@ -61,7 +61,8 @@ export function ConsultantProfileView({ consultant, categoryId, bookable = true 
           <Card as="section" aria-labelledby="jadwal-praktik" className="space-y-3">
             <h2 id="jadwal-praktik" className="font-semibold">Jadwal praktik rutin</h2>
             <p className="text-sm text-muted">Hari: {consultant.days.map((day) => DAY_NAMES[day]).join(", ")}. Jam sesi: {consultant.slots.join(", ")}.</p>
-            <p className="text-sm"><span className="font-semibold">{formatRupiah(consultant.priceIdr)}</span> <span className="text-muted">per sesi{real ? "" : " (tarif contoh)"}</span></p>
+            <p className="text-sm"><span className="font-semibold">{formatRupiah(consultant.priceIdr)}</span> <span className="text-muted">per sesi ({SESSION_DURATION_MINUTES} menit · harga penuh{real ? "" : ", tarif contoh"})</span></p>
+            <p className="text-xs text-muted">1 sesi konsultasi berdurasi {SESSION_DURATION_MINUTES} menit dengan harga penuh (tanpa paket diskon). Jika ingin lanjut lewat {SESSION_DURATION_MINUTES} menit, silakan pesan sesi baru.</p>
           </Card>
 
           {real ? <ReviewsList consultantId={consultant.id} /> : null}

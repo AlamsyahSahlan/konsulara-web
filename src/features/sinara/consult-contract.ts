@@ -13,7 +13,7 @@ export const CONSULT_REQUESTS_PER_MINUTE = 20;
 // Satu giliran chat termasuk startup runtime Copilot (uji live: sekitar 25 detik), jadi lebih longgar dari analisis.
 export const CONSULT_DEADLINE_MS = 45000;
 
-export const consultProviderSchema = z.enum(["gemini", "copilot"]);
+export const consultProviderSchema = z.enum(["copilot"]);
 export type ConsultProvider = z.infer<typeof consultProviderSchema>;
 
 export const consultRequestSchema = z.strictObject({
@@ -46,7 +46,7 @@ export const consultResultSchema = z.strictObject({
 export type ConsultResult = z.infer<typeof consultResultSchema>;
 
 export const consultResponseSchema = z.strictObject({
-  source: z.enum(["copilot", "gemini", "safety"]),
+  source: z.enum(["copilot", "safety"]),
   model: z.string().max(100).nullable(),
   result: consultResultSchema,
 });
@@ -57,6 +57,5 @@ export const consultStatusSchema = z.strictObject({
   reason: z.string(),
   model: z.string().max(100),
   requestsPerMinute: z.literal(CONSULT_REQUESTS_PER_MINUTE),
-  gemini: z.strictObject({ ready: z.boolean(), reason: z.string(), model: z.string().max(100) }).optional(),
 });
 export type ConsultStatus = z.infer<typeof consultStatusSchema>;

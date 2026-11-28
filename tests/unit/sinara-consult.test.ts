@@ -11,13 +11,12 @@ import { consultResponseSchema, consultStatusSchema, type ConsultResult } from "
 import { apiLimiter } from "@/server/http/rate-limit";
 import { copilotMock as sdk, resetCopilotMock } from "./copilot-sdk-mock";
 
-const config = vi.hoisted(() => ({ directory: "", enabled: true, confirmed: true, geminiKey: "" }));
+const config = vi.hoisted(() => ({ directory: "", enabled: true, confirmed: true }));
 vi.mock("@/config/env", async (original) => {
   const envModule = await original<typeof import("@/config/env")>();
   return { ...envModule, getServerEnv: () => envModule.parseServerEnv({
     NODE_ENV: "test", ANALYSIS_STORAGE: "sqlite-local", ANALYSIS_DATA_DIR: config.directory,
     AI_PROVIDER: config.enabled ? "copilot" : "mock", COPILOT_MODEL: DEFAULT_COPILOT_MODEL, COPILOT_USAGE_CONFIRMED: String(config.confirmed),
-    GEMINI_API_KEY: config.geminiKey, GEMINI_MODEL: "gemini-test",
   }) };
 });
 vi.mock("@github/copilot-sdk", async () => {
@@ -45,7 +44,7 @@ function request(payload?: unknown, init: { path?: string; origin?: string; cont
 
 beforeEach(() => {
   config.directory = mkdtempSync(join(tmpdir(), "sinara-consult-"));
-  config.enabled = true; config.confirmed = true; config.geminiKey = "";
+  config.enabled = true; config.confirmed = true;
   resetCopilotMock(modelResult); apiLimiter.clear();
   vi.stubGlobal("fetch", vi.fn(() => { throw new Error("Unexpected live request in consult unit test."); }));
 });
@@ -139,64 +138,8 @@ it("batas panggilan Copilot per menit ditegakkan", async () => {
   expect(sdk.session.sendAndWait).toHaveBeenCalledTimes(5);
 });
 
-it("status Gemini mengikuti GEMINI_API_KEY tanpa menghubungi Google", async () => {
-  const off = consultStatusSchema.parse(await (await status(request(undefined))).json());
-  expect(off.gemini).toMatchObject({ ready: false, model: "gemini-test" });
-  expect(off.gemini?.reason).toContain("GEMINI_API_KEY");
-  config.geminiKey = "test-key-abcdefghijklmnopqrstuvwxyz";
-  const on = consultStatusSchema.parse(await (await status(request(undefined))).json());
-  expect(on.gemini).toEqual({ ready: true, reason: "", model: "gemini-test" });
-  expect(fetch).not.toHaveBeenCalled();
-});
-
-it("mode Gemini mengirim percakapan ke Gemini dan memvalidasi JSON hasilnya", async () => {
-  config.geminiKey = "test-key-abcdefghijklmnopqrstuvwxyz";
-  const fetchMock = vi.fn(async () => Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(modelResult) }] } }] }));
-  vi.stubGlobal("fetch", fetchMock);
+it("menolak provider selain copilot (misalnya gemini)", async () => {
   const response = await consult(request({ ...valid(), provider: "gemini" }));
-  expect(response.status).toBe(200);
-  expect(consultResponseSchema.parse(await response.json())).toMatchObject({ source: "gemini", model: "gemini-test", result: { categoryId: "pemasaran" } });
-  const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-  expect(url).toBe("https://generativelanguage.googleapis.com/v1beta/models/gemini-test:generateContent");
-  expect((init.headers as Record<string, string>)["x-goog-api-key"]).toBe("test-key-abcdefghijklmnopqrstuvwxyz");
-  const sent = JSON.parse(String(init.body));
-  expect(sent.contents).toEqual([{ role: "user", parts: [{ text: messages[0].text }] }]);
-  expect(sent.systemInstruction.parts[0].text).toContain("pemasaran = Pemasaran & Penjualan");
+  expect(response.status).toBe(422);
   expect(sdk.client.start).not.toHaveBeenCalled();
-});
-
-it("Gemini tanpa key, kuota habis, atau JSON tidak valid ditolak tanpa fallback", async () => {
-  const noKey = await consult(request({ ...valid(), provider: "gemini" }));
-  expect(noKey.status).toBe(503);
-  expect((await noKey.json()).error.code).toBe("PROVIDER_DISABLED");
-  config.geminiKey = "test-key-abcdefghijklmnopqrstuvwxyz";
-  vi.stubGlobal("fetch", vi.fn(async () => new Response("quota", { status: 429 })));
-  expect((await consult(request({ ...valid(), provider: "gemini" }))).status).toBe(429);
-  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ ...modelResult, reply: "" }) }] } }] })));
-  expect((await consult(request({ ...valid(), provider: "gemini" }))).status).toBe(502);
-  expect(sdk.client.start).not.toHaveBeenCalled();
-});
-
-it("keluaran Gemini yang melewati batas dirapikan, bukan ditolak", async () => {
-  config.geminiKey = "test-key-abcdefghijklmnopqrstuvwxyz";
-  const messy = { ...modelResult, categoryId: "hantu", urgency: "Tinggi", causes: ["x".repeat(400), "b", "c", "d", "e"], followUpQuestion: "y".repeat(300), extra: 1 };
-  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(messy) }] } }] })));
-  const response = await consult(request({ ...valid(), provider: "gemini" }));
-  expect(response.status).toBe(200);
-  const { result } = consultResponseSchema.parse(await response.json());
-  expect(result).toMatchObject({ categoryId: "unknown", urgency: "tinggi" });
-  expect(result.causes).toHaveLength(4);
-  expect(result.causes[0]).toHaveLength(220);
-  expect(result.followUpQuestion).toHaveLength(200);
-});
-
-it("membatasi kuota obrolan AI per jam untuk pengunjung tanpa akun agar API key tidak dikuras", async () => {
-  config.geminiKey = "test-key-abcdefghijklmnopqrstuvwxyz";
-  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(modelResult) }] } }] })));
-  for (let i = 0; i < 8; i += 1) {
-    expect((await consult(request({ ...valid(), provider: "gemini" }))).status).toBe(200);
-  }
-  const ninth = await consult(request({ ...valid(), provider: "gemini" }));
-  expect(ninth.status).toBe(429);
-  expect((await ninth.json()).error.message).toMatch(/tanpa akun/i);
 });

@@ -16,6 +16,15 @@ import type { OfficeTask } from "@/features/office/types";
 
 const RECENT_EVENT_LIMIT = 5;
 
+const AGENT_FEATURE_LINK: Record<AgentId, { href: string; label: string }> = {
+  analytics: { href: "/chat", label: "Buka Chat Konsultan" },
+  research: { href: "/cek-masalah", label: "Buka Cek Masalah" },
+  manager: { href: "/konsultan", label: "Buka Cari Konsultan" },
+  review: { href: "/janji", label: "Buka Janji Saya" },
+  document: { href: "/janji", label: "Buka Riwayat & Kuitansi" },
+  marketing: { href: "/portal-konsultan", label: "Buka Portal Konsultan" },
+};
+
 export type AgentDetailPanelProps = {
   agentId: AgentId | null;
   onClose: () => void;
@@ -144,11 +153,8 @@ function AgentDetailContent({
       </div>
 
       <div className="flex flex-wrap gap-2 border-t border-border pt-4">
-        <Link href={`/agents/${agent.id}`} className={buttonVariants({ variant: "secondary", className: "px-3 py-1.5" })}>
-          Lihat detail agen
-        </Link>
-        <Link href={`/tasks/simulation?agent=${agent.id}`} className={buttonVariants({ variant: "secondary", className: "px-3 py-1.5" })}>
-          Lihat tugas terkait
+        <Link href={AGENT_FEATURE_LINK[agent.id].href} className={buttonVariants({ variant: "secondary", className: "px-3 py-1.5" })}>
+          {AGENT_FEATURE_LINK[agent.id].label}
         </Link>
         <button
           type="button"

@@ -42,7 +42,7 @@ function Actions({ booking, onDone }: { booking: BookingView; onDone: () => void
 
   return (
     <>
-      {canTransition(booking.status, "dikonfirmasi") && mode !== "confirm" ? (
+      {canTransition(booking.status, "menunggu_pembayaran") && mode !== "confirm" ? (
         <Button size="sm" loading={busy} onClick={() => (needsMeetingDetail ? setMode("confirm") : void run({ action: "confirm" }))}>
           Terima sesi
         </Button>
@@ -56,7 +56,7 @@ function Actions({ booking, onDone }: { booking: BookingView; onDone: () => void
       {canTransition(booking.status, "selesai") && mode !== "complete" ? (
         <Button size="sm" onClick={() => setMode("complete")}>Tandai selesai</Button>
       ) : null}
-      {booking.status === "dikonfirmasi" && mode !== "cancel" ? (
+      {["menunggu_pembayaran", "dikonfirmasi"].includes(booking.status) && mode !== "cancel" ? (
         <Button size="sm" variant="secondary" onClick={() => setMode("cancel")}>Batalkan sesi</Button>
       ) : null}
 
@@ -74,10 +74,11 @@ function Actions({ booking, onDone }: { booking: BookingView; onDone: () => void
           />
           <div className="flex gap-2">
             <Button size="sm" loading={busy} onClick={() => run({ action: "confirm", ...(meetingInfo.trim() ? { meetingInfo: meetingInfo.trim() } : {}) })}>
-              Konfirmasi & Buka Sesi
+              Setujui &amp; Kirim Tagihan
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setMode(null)}>Batal</Button>
           </div>
+          <p className="text-xs text-muted">Setelah disetujui, klien diberi waktu 1 jam untuk membayar. Ruang Chat otomatis terbuka begitu klien melunasi tagihan.</p>
         </div>
       ) : null}
 
@@ -122,7 +123,11 @@ function Actions({ booking, onDone }: { booking: BookingView; onDone: () => void
         <div className="w-full space-y-2 rounded-md border border-border p-3">
           <label htmlFor={`alasan-${booking.id}`} className="text-sm font-medium">Alasan {mode === "reject" ? "penolakan" : "pembatalan"} (dikirim ke pemesan)</label>
           <Input id={`alasan-${booking.id}`} value={reason} maxLength={300} onChange={(event) => setReason(event.target.value)} />
-          <p className="text-xs text-muted">Dana pemesan dikembalikan penuh (simulasi).</p>
+          <p className="text-xs text-muted">
+            {mode === "reject" || booking.status === "menunggu_pembayaran"
+              ? "Pemesan belum membayar, jadi tidak perlu pengembalian dana."
+              : "Dana pemesan dikembalikan penuh (simulasi)."}
+          </p>
           <div className="flex gap-2">
             <Button size="sm" variant="destructive" loading={busy} onClick={() => run({ action: mode, reason })}>{mode === "reject" ? "Tolak sesi" : "Batalkan sesi"}</Button>
             <Button size="sm" variant="ghost" onClick={() => setMode(null)}>Batal</Button>
@@ -142,7 +147,7 @@ export function ConsultantBookings({ operatorFor }: { operatorFor?: string }) {
   const load = reload;
   if (error && !bookings) return <Alert tone="error" title={error} />;
   if (!bookings) return <p role="status" className="text-sm text-muted">Memuat permintaan...</p>;
-  if (bookings.length === 0) return <EmptyState title="Belum ada permintaan sesi" description="Permintaan muncul di sini setelah pemesan membayar. Kamu juga mendapat notifikasi." />;
+  if (bookings.length === 0) return <EmptyState title="Belum ada permintaan sesi" description="Permintaan muncul di sini saat klien mengirim janji. Setelah kamu setujui, klien diberi waktu 1 jam untuk membayar." />;
   return (
     <ul className="grid gap-4 md:grid-cols-2">
       {bookings.map((booking) => (

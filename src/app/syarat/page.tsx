@@ -24,16 +24,17 @@ export default function SyaratPage() {
         <ul className="list-inside list-disc space-y-1.5">
           <li>Anda bertanggung jawab atas kerahasiaan kata sandi dan aktivitas di akun Anda. Gunakan satu akun per orang.</li>
           <li>Akun dapat dinonaktifkan bila melanggar syarat ini, misalnya spam, penipuan, pemalsuan identitas, atau pelecehan.</li>
-          <li><strong>Verifikasi konsultan:</strong> Pendaftar konsultan wajib melampirkan bukti pengalaman, sertifikasi/pendidikan, dan tautan profesional yang jujur. Profil baru tertahan sampai disetujui Admin, dan perubahan kredensial memerlukan verifikasi ulang. Jika terbukti konsultan palsu atau merugikan pemesan, Admin berhak menangguhkan akun dan membatalkan transaksi aktif dengan pengembalian dana penuh (simulasi).</li>
+          <li><strong>Verifikasi konsultan:</strong> Pendaftar konsultan wajib melampirkan nomor HP aktif, foto wajah profil, data &amp; foto Kartu Tanda Penduduk (KTP), Daftar Riwayat Hidup (CV) format PDF, minimal 1 bukti keahlian (sertifikat/ijazah atau portofolio), serta rekening bank pencairan yang namanya sama persis dengan nama di KTP. Lulusan baru boleh mendaftar (pengalaman 0 tahun), dan tautan LinkedIn bersifat opsional. Profil baru tertahan sampai disetujui Admin, dan perubahan kredensial memerlukan verifikasi ulang. Jika terbukti konsultan palsu atau merugikan pemesan, Admin berhak menangguhkan akun dan membatalkan transaksi aktif dengan pengembalian dana penuh (simulasi).</li>
           <li><strong>Kurasi Toko Konsulara:</strong> Pengguna umum tidak diizinkan mengunggah produk bebas ke Toko. Seluruh buku dikurasi dan diinput terpusat oleh Admin resmi (termasuk buku karya konsultan terverifikasi atau penerbit mitra yang lolos pemeriksaan hak cipta, mutu materi, dan stok).</li>
         </ul>
       </LegalSection>
 
       <LegalSection id="pemesanan" title="3. Pemesanan, pembatalan, dan pengembalian dana">
         <ul className="list-inside list-disc space-y-1.5">
-          <li>Pemesanan harus dibayar dalam 30 menit, bila tidak maka kedaluwarsa dan jadwal dilepas.</li>
-          <li>Setelah dibayar, konsultan menerima atau menolak. Bila ditolak, atau dibatalkan oleh konsultan, dana dikembalikan penuh.</li>
-          <li>Bila Anda membatalkan sebelum konsultan menerima, dana dikembalikan penuh. Bila Anda membatalkan setelah sesi dikonfirmasi, pembayaran tidak dikembalikan.</li>
+          <li>Setiap sesi konsultasi berdurasi <strong>60 menit</strong> dengan tarif penuh sesuai harga konsultan (tanpa paket diskon). Jika pembahasan perlu dilanjutkan melewati 60 menit, pemesan membuat janji sesi baru dengan tarif penuh.</li>
+          <li><strong>Konsultan setuju dulu, baru pemesan bayar:</strong> Pemesan mengirim permintaan jadwal dan ringkasan masalah tanpa membayar di awal. Jika konsultan menolak, tidak ada uang yang terpotong.</li>
+          <li>Setelah konsultan menyetujui permintaan, tagihan diterbitkan dengan batas waktu bayar <strong>1 jam</strong> (atau sebelum jadwal sesi dimulai bila kurang dari 1 jam). Bila tidak dibayar sampai batas waktu habis, pemesanan kedaluwarsa dan jadwal otomatis dilepas.</li>
+          <li>Setelah dibayar, Ruang Chat langsung terbuka dan dana ditahan aman sampai sesi selesai. Bila konsultan membatalkan atau tidak hadir 30 menit lewat jadwal, dana dikembalikan penuh. Bila Anda membatalkan sepihak setelah sesi dibayar, pembayaran tidak dikembalikan.</li>
           <li>Karena pembayaran masih simulasi, seluruh pengembalian dana juga hanya berupa catatan status.</li>
         </ul>
       </LegalSection>
@@ -56,11 +57,11 @@ export default function SyaratPage() {
       </LegalSection>
 
       <LegalSection id="konten" title="7. Konten dan dokumen">
-        <p>Template dokumen (SOP, perjanjian, surat pengingat) adalah contoh umum. Perjanjian sebaiknya ditinjau konsultan legalitas sebelum ditandatangani. Artikel dan materi promosi yang dibuat Agen Promosi perlu Anda periksa sebelum dipakai, termasuk kebenaran klaim yang Anda sampaikan.</p>
+        <p>Buku panduan di Toko Konsulara, artikel bisnis, dan materi promosi yang dibuat Agen Promosi bersifat referensi umum dan perlu Anda periksa kesesuaiannya sebelum dipakai, termasuk kebenaran klaim promosi yang Anda sampaikan.</p>
       </LegalSection>
 
       <LegalSection id="batas" title="8. Batas tanggung jawab">
-        <p>Layanan disediakan apa adanya, tanpa jaminan ketersediaan atau ketepatan. Sejauh diizinkan hukum, pengelola tidak bertanggung jawab atas kerugian yang timbul dari penggunaan informasi, alat, atau saran konsultan di sini.</p>
+        <p>Layanan disediakan apa adanya, tanpa jaminan ketersediaan atau ketepatan. Sejauh diizinkan hukum, pengelola tidak bertanggung jawab atas kerugian yang timbul dari penggunaan informasi, buku panduan, atau saran konsultan di sini.</p>
       </LegalSection>
 
       <LegalSection id="data" title="9. Data dan privasi">

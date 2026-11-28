@@ -24,12 +24,20 @@ function Field({ id, label, hint, children }: { id: string; label: string; hint?
   );
 }
 
+function defaultLandingForRole(role: Role | undefined): string {
+  if (role === "admin") return "/admin";
+  if (role === "konsultan") return "/portal-konsultan";
+  return "/konsultan";
+}
+
 export function LoginForm() {
   const params = useSearchParams();
   const router = useRouter();
   const { user, setUser, refresh } = useAuth();
-  const requested = safeNext(params.get("next"), "/");
-  const next = user?.role === "admin" && requested === "/" ? "/admin" : requested;
+  const rawNext = params.get("next");
+  const requested = safeNext(rawNext, "/");
+  const hasExplicitNext = Boolean(rawNext && requested !== "/");
+  const next = hasExplicitNext ? requested : defaultLandingForRole(user?.role);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -43,7 +51,7 @@ export function LoginForm() {
       const data = await api<{ user: AuthUser }>("/api/auth/login", { method: "POST", body: { email, password } });
       setUser(data.user);
       void refresh();
-      router.replace(data.user.role === "admin" && requested === "/" ? "/admin" : requested);
+      router.replace(hasExplicitNext ? requested : defaultLandingForRole(data.user.role));
     } catch (failure) {
       setError(errorText(failure));
       setBusy(false);
@@ -189,7 +197,10 @@ export function RegisterForm() {
   const router = useRouter();
   const { setUser, refresh } = useAuth();
   const initialRole = params.get("peran") === "konsultan" ? "konsultan" : "pebisnis";
-  const next = safeNext(params.get("next"), initialRole === "konsultan" ? "/portal-konsultan" : "/");
+  const rawNext = params.get("next");
+  const requested = safeNext(rawNext, "/");
+  const hasExplicitNext = Boolean(rawNext && requested !== "/");
+  const next = hasExplicitNext ? requested : defaultLandingForRole(initialRole);
   const [role, setRole] = useState<Exclude<Role, "admin">>(initialRole);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -206,7 +217,7 @@ export function RegisterForm() {
       const data = await api<{ user: AuthUser }>("/api/auth/register", { method: "POST", body: { name, email, password, role, ...(phone.trim() ? { phone } : {}) } });
       setUser(data.user);
       void refresh();
-      router.replace(role === "konsultan" && !params.get("next") ? "/portal-konsultan" : next);
+      router.replace(hasExplicitNext ? requested : defaultLandingForRole(role));
     } catch (failure) {
       setError(errorText(failure));
       setBusy(false);
@@ -234,13 +245,19 @@ export function RegisterForm() {
           </div>
         </fieldset>
         {role === "konsultan" ? (
-          <Alert tone="info" title="Konsultan wajib lolos verifikasi Admin">
-            Setelah mendaftar, profilmu belum tampil publik sampai Admin memeriksa bukti pengalaman, sertifikasi, dan tautan profesionalmu. Aturan ini melindungi pebisnis dari konsultan palsu.
+          <Alert tone="info" title="Syarat verifikasi akun konsultan">
+            Setelah mendaftar, lengkapi foto profil, data &amp; foto Kartu Tanda Penduduk (KTP), Daftar Riwayat Hidup (CV) format PDF, minimal 1 bukti keahlian (sertifikat, ijazah, atau portofolio), serta rekening bank atas nama KTP. Lulusan baru boleh mendaftar (pengalaman 0 tahun), dan tautan LinkedIn bersifat opsional.
           </Alert>
         ) : null}
         <Field id="daftar-nama" label="Nama lengkap"><Input id="daftar-nama" autoComplete="name" value={name} maxLength={60} onChange={(event) => setName(event.target.value)} required /></Field>
         <Field id="daftar-email" label="Email" hint="Dipakai untuk masuk dan menerima pemberitahuan."><Input id="daftar-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></Field>
-        <Field id="daftar-hp" label="Nomor HP (opsional)" hint="Contoh: 081234567890. Dipakai untuk pemberitahuan WhatsApp bila sudah tersedia."><Input id="daftar-hp" type="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} /></Field>
+        <Field
+          id="daftar-hp"
+          label={role === "konsultan" ? "Nomor HP aktif (wajib untuk konsultan)" : "Nomor HP (opsional)"}
+          hint="Contoh: 081234567890. Dipakai untuk verifikasi konsultan dan pemberitahuan WhatsApp bila sudah tersedia."
+        >
+          <Input id="daftar-hp" type="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} required={role === "konsultan"} />
+        </Field>
         <Field id="daftar-sandi" label="Kata sandi" hint="Minimal 10 karakter, mengandung huruf dan angka."><PasswordInput id="daftar-sandi" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} required /></Field>
         {error ? <Alert tone="error" title={error} /> : null}
         <Button type="submit" size="lg" className="w-full" loading={busy}>Daftar</Button>

@@ -153,9 +153,13 @@ export function InvoicePage({ id }: { id: string }) {
         <Alert tone="success" title="Konsulara Plus aktif selama 30 hari!">
           Langgananmu sudah aktif. Diskon otomatis 10% di Toko Konsulara dan manfaat keanggotaan kini langsung berlaku pada akunmu.
         </Alert>
+      ) : invoice.status === "dibayar" && invoice.kind === "booking" ? (
+        <Alert tone="success" title="Pembayaran tercatat. Sesi terkonfirmasi & Ruang Chat terbuka.">
+          Konsultan sudah menyetujui janjimu dan pembayaran telah diterima. Kamu bisa langsung membuka Ruang Chat dari halaman Janji Saya.
+        </Alert>
       ) : invoice.status === "dibayar" ? (
         <Alert tone="success" title="Pembayaran tercatat. Menunggu konfirmasi konsultan.">
-          Kamu mendapat notifikasi begitu konsultan menanggapi. Jika dikonfirmasi, ruang chat terbuka di Janji Saya.
+          Kamu mendapat notifikasi begitu konsultan menanggapi pesanan jasamu di Janji Saya.
         </Alert>
       ) : null}
 

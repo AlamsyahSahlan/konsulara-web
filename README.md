@@ -4,7 +4,7 @@
 
 Konsulara adalah platform konsultasi bisnis online dengan pola layanan seperti Alodokter, tetapi untuk **masalah bisnis**, bukan kesehatan. Pebisnis menceritakan masalahnya, agen mengenali bidangnya, lalu mengarahkan ke konsultan yang sesuai. Pebisnis dan konsultan punya akun, memesan sesi, membayar (mode bawaan **simulasi**, dengan dukungan adaptor **Midtrans** opsional), lalu berbicara langsung lewat Ruang Chat. Konsultan sungguhan wajib mengisi Nomor Induk Kependudukan serta mengunggah berkas Kartu Tanda Penduduk sebelum disetujui Admin; profil bertanda "Profil contoh" tetap ada sebagai data fiktif untuk mencoba alur. Data tersimpan di basis data SQLite di server (`platform.sqlite`).
 
-Pemetaan dari Alodokter ke Konsulara dan rincian alurnya ada di [docs/alur-konsulara.md](docs/alur-konsulara.md). Chat dengan agen mendukung mode aturan lokal, Google Gemini (`GEMINI_API_KEY`), atau **Copilot SDK** opsional. Ringkasnya:
+Pemetaan dari Alodokter ke Konsulara dan rincian alurnya ada di [docs/alur-konsulara.md](docs/alur-konsulara.md). Chat dengan agen mendukung mode aturan lokal atau **Copilot SDK** opsional. Ringkasnya:
 
 | Alodokter | Konsulara | Rute |
 | --- | --- | --- |

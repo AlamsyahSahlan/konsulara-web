@@ -5,7 +5,7 @@ type Params = { params: Promise<{ docId: string }> };
 
 export async function GET(request: Request, { params }: Params) {
   return handle(request, { access: "consultant" }, async (context) => {
-    const doc = getConsultantDocumentFile(requireUser(context), (await params).docId);
+    const doc = await getConsultantDocumentFile(requireUser(context), (await params).docId);
     return new Response(doc.bytes as BodyInit, {
       headers: {
         "Content-Type": doc.mime,
@@ -18,7 +18,7 @@ export async function GET(request: Request, { params }: Params) {
 
 export async function DELETE(request: Request, { params }: Params) {
   return handle(request, { access: "consultant", mutate: true }, async (context) => {
-    removeConsultantDocument(requireUser(context), (await params).docId);
+    await removeConsultantDocument(requireUser(context), (await params).docId);
     return { ok: true };
   });
 }

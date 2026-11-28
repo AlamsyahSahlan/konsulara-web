@@ -2,27 +2,41 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowLeft, Building2, List, Maximize, Minimize, Pause, Play, RotateCcw, User, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Building2, List, Maximize, Minimize, RotateCcw, User, X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
+import type { AgentId } from "@/features/agents/definitions";
+import { AGENT_VISUALS } from "@/features/office/agent-visuals";
 import type { SceneRuntime } from "@/features/office/scene/scene-runtime";
+import type { AgentStatus } from "@/features/office/types";
 import { TouchControls } from "@/features/office/ui/touch-controls";
 import { cn } from "@/lib/cn";
-import { Brand } from "@/components/brand";
 
 export type CameraMode = "player" | "overview";
+
+// Urutan langkah kerja tim agen Konsulara dari awal pelanggan cerita sampai materi promosi konsultan.
+export const AGENT_WORKFLOW_STEPS: readonly {
+  step: number;
+  agentId: AgentId;
+  shortName: string;
+  taskLabel: string;
+}[] = [
+  { step: 1, agentId: "analytics", shortName: "CHIKA", taskLabel: "Chat Awal" },
+  { step: 2, agentId: "research", shortName: "DIKA", taskLabel: "Diagnosa" },
+  { step: 3, agentId: "manager", shortName: "ARA", taskLabel: "Pengarah" },
+  { step: 4, agentId: "review", shortName: "JADI", taskLabel: "Jadwal" },
+  { step: 5, agentId: "document", shortName: "LAPA", taskLabel: "Ringkasan & PDF" },
+  { step: 6, agentId: "marketing", shortName: "PROMA", taskLabel: "Promosi Konsultan" },
+];
 
 export type OfficeHudProps = {
   runtime: SceneRuntime;
   sceneReady: boolean;
-  fps: number | null;
   isCoarsePointer: boolean;
-  activeAgentCount: number;
-  runningTaskCount: number;
-  latestEventText: string;
-  paused: boolean;
-  onTogglePause: () => void;
+  selectedAgentId: AgentId | null;
+  agentStatuses: Record<AgentId, AgentStatus>;
+  onSelectStepAgent: (agentId: AgentId) => void;
   cameraMode: CameraMode;
   manualCamera: boolean;
   onCameraModeChange: (mode: CameraMode) => void;
@@ -41,11 +55,10 @@ export type OfficeHudProps = {
 };
 
 export const DETAIL_PANEL_CLASS =
-  "pointer-events-auto absolute left-2 top-32 bottom-60 z-20 w-[min(24rem,calc(100%-1rem))] overflow-y-auto sm:left-4 sm:bottom-28";
+  "pointer-events-auto absolute left-2 top-32 bottom-60 z-20 w-[min(24rem,calc(100%-1rem))] overflow-y-auto sm:left-4 sm:top-28 sm:bottom-24";
 
 const DRAWER_ID = "office-agent-drawer";
 
-const CHIP_CLASS = "rounded-lg border border-border bg-background/85 px-2.5 py-1.5 text-sm text-foreground backdrop-blur";
 const PANEL_CLASS = "rounded-xl border border-border bg-background/85 backdrop-blur";
 const BUTTON_CLASS = "min-h-10 gap-2 px-3 py-1.5 backdrop-blur sm:min-h-0";
 
@@ -53,13 +66,10 @@ const BUTTON_CLASS = "min-h-10 gap-2 px-3 py-1.5 backdrop-blur sm:min-h-0";
 export function OfficeHud({
   runtime,
   sceneReady,
-  fps,
   isCoarsePointer,
-  activeAgentCount,
-  runningTaskCount,
-  latestEventText,
-  paused,
-  onTogglePause,
+  selectedAgentId,
+  agentStatuses,
+  onSelectStepAgent,
   cameraMode,
   manualCamera,
   onCameraModeChange,
@@ -73,70 +83,103 @@ export function OfficeHud({
 }: OfficeHudProps) {
   return (
     <>
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-2 sm:p-4">
-        <div className="pointer-events-auto flex min-w-0 flex-1 flex-col items-start gap-2">
-          <Link href="/" className={buttonVariants({ variant: "secondary", className: BUTTON_CLASS })}>
-            <ArrowLeft aria-hidden className="size-4" />
-            Kembali ke situs
-          </Link>
-          <div className={cn(PANEL_CLASS, "flex max-w-[min(20rem,60vw)] flex-col gap-1 px-3 py-2")}>
-            <div className="flex flex-wrap items-center gap-2">
-              <Brand compact />
-              <Badge tone="warning" aria-label="Data simulasi">DEMO</Badge>
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col gap-2 p-2 sm:p-4">
+        <div className="flex items-start justify-between gap-2">
+          <div className="pointer-events-auto flex items-center gap-2">
+            <Link href="/" className={buttonVariants({ variant: "secondary", className: BUTTON_CLASS })}>
+              <ArrowLeft aria-hidden className="size-4" />
+              Kembali ke situs
+            </Link>
+          </div>
+
+          <div className="pointer-events-auto flex shrink-0 flex-col items-end gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {manualCamera ? <Badge tone="info">Kamera manual</Badge> : null}
+              <button
+                type="button"
+                onClick={onToggleDrawer}
+                aria-expanded={drawerOpen}
+                aria-controls={DRAWER_ID}
+                aria-label="Daftar agen"
+                className={buttonVariants({ variant: "secondary", className: BUTTON_CLASS })}
+              >
+                <List aria-hidden className="size-4" />
+                <span className="hidden sm:inline">Daftar agen</span>
+              </button>
+              {fullscreen.supported ? (
+                <button
+                  type="button"
+                  onClick={fullscreen.onToggle}
+                  aria-pressed={fullscreen.active}
+                  aria-label={fullscreen.active ? "Keluar layar penuh" : "Masuk layar penuh"}
+                  className={buttonVariants({ variant: "secondary", className: BUTTON_CLASS })}
+                >
+                  {fullscreen.active ? (
+                    <Minimize aria-hidden className="size-4" />
+                  ) : (
+                    <Maximize aria-hidden className="size-4" />
+                  )}
+                  <span className="hidden sm:inline">{fullscreen.active ? "Keluar layar penuh" : "Masuk layar penuh"}</span>
+                </button>
+              ) : null}
             </div>
-            <p aria-live="polite" className="truncate text-xs text-muted">
-              {latestEventText}
-            </p>
+            {fullscreen.error ? (
+              <p role="alert" className={cn(PANEL_CLASS, "max-w-xs px-3 py-2 text-sm text-danger")}>
+                {fullscreen.error}
+              </p>
+            ) : null}
           </div>
         </div>
 
-        <div className="pointer-events-auto flex shrink-0 flex-col items-end gap-2">
-          <div className="hidden flex-wrap items-center justify-end gap-2 sm:flex">
-            <span className={CHIP_CLASS}>{activeAgentCount} agen aktif</span>
-            <span className={CHIP_CLASS}>{runningTaskCount} tugas berjalan</span>
-            {fps !== null ? (
-              <span aria-label={`Performa render ${fps} FPS`} className={cn(CHIP_CLASS, "tabular-nums")}>
-                {fps} FPS
-              </span>
-            ) : null}
-            {manualCamera ? <Badge tone="info">Kamera manual</Badge> : null}
+        <nav aria-label="Urutan alur kerja agen" className="pointer-events-auto flex justify-center">
+          <div className={cn(PANEL_CLASS, "flex max-w-full flex-wrap items-center justify-center gap-1 px-2.5 py-1 shadow-sm")}>
+            <span className="shrink-0 pr-1 text-[10px] font-bold uppercase tracking-wide text-muted">
+              Alur Agen:
+            </span>
+            <ol className="flex flex-wrap items-center justify-center gap-1">
+              {AGENT_WORKFLOW_STEPS.map((item, index) => {
+                const selected = selectedAgentId === item.agentId;
+                const status = agentStatuses[item.agentId];
+                const active = status === "thinking" || status === "working" || status === "collaborating";
+                return (
+                  <li key={item.agentId} className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => onSelectStepAgent(item.agentId)}
+                      title={`Langkah ${item.step}: ${item.shortName} — ${item.taskLabel} (klik untuk fokus ke agen)`}
+                      aria-current={selected ? "step" : undefined}
+                      aria-label={`Langkah ${item.step}: ${item.shortName} (${item.taskLabel})`}
+                      className={cn(
+                        "inline-flex items-center gap-1.5 rounded-lg border px-1.5 py-0.5 text-left text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
+                        selected
+                          ? "border-brand bg-brand-soft text-brand-strong shadow-xs"
+                          : "border-transparent bg-surface/80 text-foreground hover:border-border hover:bg-surface",
+                      )}
+                    >
+                      <span
+                        aria-hidden
+                        className="inline-flex size-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
+                        style={{ backgroundColor: AGENT_VISUALS[item.agentId].body }}
+                      >
+                        {item.step}
+                      </span>
+                      <span className="leading-tight">
+                        <span className="block text-[11px] font-bold">{item.shortName}</span>
+                        <span className="block text-[9.5px] text-muted">{item.taskLabel}</span>
+                      </span>
+                      {active ? (
+                        <span aria-hidden className="ml-0.5 size-2 shrink-0 rounded-full bg-success" title="Sedang aktif" />
+                      ) : null}
+                    </button>
+                    {index < AGENT_WORKFLOW_STEPS.length - 1 ? (
+                      <ArrowRight aria-hidden className="size-3 shrink-0 text-muted" />
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ol>
           </div>
-          {fps !== null ? <span aria-label={`Performa render ${fps} FPS`} className={cn(CHIP_CLASS, "tabular-nums sm:hidden")}>{fps} FPS</span> : null}
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={onToggleDrawer}
-              aria-expanded={drawerOpen}
-              aria-controls={DRAWER_ID}
-              aria-label="Daftar agen"
-              className={buttonVariants({ variant: "secondary", className: BUTTON_CLASS })}
-            >
-              <List aria-hidden className="size-4" />
-              <span className="hidden sm:inline">Daftar agen</span>
-            </button>
-            {fullscreen.supported ? (
-              <button
-                type="button"
-                onClick={fullscreen.onToggle}
-                aria-pressed={fullscreen.active}
-                aria-label={fullscreen.active ? "Keluar layar penuh" : "Masuk layar penuh"}
-                className={buttonVariants({ variant: "secondary", className: BUTTON_CLASS })}
-              >
-                {fullscreen.active ? (
-                  <Minimize aria-hidden className="size-4" />
-                ) : (
-                  <Maximize aria-hidden className="size-4" />
-                )}
-                <span className="hidden sm:inline">{fullscreen.active ? "Keluar layar penuh" : "Masuk layar penuh"}</span>
-              </button>
-            ) : null}
-          </div>
-          {fullscreen.error ? (
-            <p role="alert" className={cn(PANEL_CLASS, "max-w-xs px-3 py-2 text-sm text-danger")}>
-              {fullscreen.error}
-            </p>
-          ) : null}
-        </div>
+        </nav>
       </div>
 
       {detail}
@@ -146,7 +189,7 @@ export function OfficeHud({
           id={DRAWER_ID}
           aria-label="Daftar agen dan aktivitas"
           className={cn(
-            "pointer-events-auto absolute right-2 top-32 bottom-60 z-30 flex w-[min(22rem,calc(100%-1rem))] flex-col sm:right-4 sm:bottom-28",
+            "pointer-events-auto absolute right-2 top-32 bottom-60 z-30 flex w-[min(22rem,calc(100%-1rem))] flex-col sm:right-4 sm:top-28 sm:bottom-24",
             PANEL_CLASS,
           )}
         >
@@ -210,16 +253,6 @@ export function OfficeHud({
           >
             <RotateCcw aria-hidden className="size-4" />
             <span className="hidden sm:inline">Reset view</span>
-          </button>
-          <button
-            type="button"
-            onClick={onTogglePause}
-            aria-pressed={paused}
-            aria-label={paused ? "Lanjutkan simulasi" : "Jeda simulasi"}
-            className={buttonVariants({ variant: "secondary", className: BUTTON_CLASS })}
-          >
-            {paused ? <Play aria-hidden className="size-4" /> : <Pause aria-hidden className="size-4" />}
-            <span className="hidden sm:inline">{paused ? "Lanjutkan simulasi" : "Jeda simulasi"}</span>
           </button>
         </div>
 

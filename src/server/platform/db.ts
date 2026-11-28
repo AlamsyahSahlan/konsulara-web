@@ -579,6 +579,31 @@ const MIGRATIONS: readonly string[] = [
   CREATE INDEX idx_payouts_consultant ON consultant_payouts(consultant_id, created_at);
   CREATE INDEX idx_payouts_status ON consultant_payouts(status, created_at);
   `,
+  // Jenis dokumen CV (PDF) untuk konsultan serta pengaturan dan mode pencairan otomatis.
+  `
+  CREATE TABLE consultant_documents_v9 (
+    id TEXT PRIMARY KEY,
+    consultant_id TEXT NOT NULL REFERENCES consultants(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('ktp','cv','sertifikat','portofolio')),
+    label TEXT NOT NULL,
+    mime TEXT NOT NULL,
+    bytes BLOB NOT NULL,
+    size_bytes INTEGER NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  INSERT INTO consultant_documents_v9 SELECT * FROM consultant_documents;
+  DROP TABLE consultant_documents;
+  ALTER TABLE consultant_documents_v9 RENAME TO consultant_documents;
+  CREATE INDEX idx_consultant_docs ON consultant_documents(consultant_id, created_at);
+
+  ALTER TABLE consultant_settings ADD COLUMN auto_payout INTEGER NOT NULL DEFAULT 1 CHECK (auto_payout IN (0,1));
+  ALTER TABLE consultant_payouts ADD COLUMN payout_mode TEXT NOT NULL DEFAULT 'manual' CHECK (payout_mode IN ('manual','otomatis'));
+  `,
+  // Alamat penyimpanan berkas eksternal (Backblaze B2) agar foto profil & PDF tidak membebani ukuran basis data teks.
+  `
+  ALTER TABLE consultants ADD COLUMN photo_storage_key TEXT;
+  ALTER TABLE consultant_documents ADD COLUMN storage_key TEXT;
+  `,
 ];
 
 type DbState = {

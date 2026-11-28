@@ -176,6 +176,6 @@ describe("validasi pesanan produk", () => {
   it("basis data tetap memuat tabel invoice yang menerima jenis product setelah migrasi", () => {
     const sql = (getDb().prepare("SELECT sql FROM sqlite_master WHERE name='invoices'").get() as { sql: string }).sql;
     expect(sql).toContain("'product'");
-    expect(Number((getDb().prepare("PRAGMA user_version").get() as { user_version: number }).user_version)).toBe(8);
+    expect(Number((getDb().prepare("PRAGMA user_version").get() as { user_version: number }).user_version)).toBe(10);
   });
 });
