@@ -174,9 +174,8 @@ export async function deleteAccount(user: SessionUser, password: string): Promis
     const active = db.prepare(`SELECT 1 FROM bookings WHERE status IN ('menunggu_pembayaran','menunggu','dikonfirmasi')
       AND (user_id=? OR consultant_id IN (SELECT id FROM consultants WHERE owner_user_id=?))
       UNION ALL SELECT 1 FROM orders WHERE status IN ('menunggu_pembayaran','menunggu','diproses')
-      AND (user_id=? OR consultant_id IN (SELECT id FROM consultants WHERE owner_user_id=?))
-      UNION ALL SELECT 1 FROM product_orders WHERE user_id=? AND status IN ('menunggu_pembayaran','diproses','dikirim') LIMIT 1`)
-      .get(user.id, user.id, user.id, user.id, user.id);
+      AND (user_id=? OR consultant_id IN (SELECT id FROM consultants WHERE owner_user_id=?)) LIMIT 1`)
+      .get(user.id, user.id, user.id, user.id);
     if (active) throw conflict("Selesaikan atau batalkan semua janji dan pesanan aktif sebelum menutup akun. Hubungi admin bila perlu bantuan.");
     for (const item of db.prepare("SELECT photo_storage_key FROM consultants WHERE owner_user_id=? AND photo_storage_key IS NOT NULL").all(user.id) as { photo_storage_key: string }[]) {
       keysToDelete.push(item.photo_storage_key);
@@ -189,7 +188,6 @@ export async function deleteAccount(user: SessionUser, password: string): Promis
     db.prepare("DELETE FROM notifications WHERE user_id=?").run(user.id);
     db.prepare("UPDATE bookings SET contact_name='Pengguna terhapus', topic='(dihapus oleh pengguna)' WHERE user_id=?").run(user.id);
     db.prepare("UPDATE orders SET contact_name='Pengguna terhapus', notes='(dihapus oleh pengguna)' WHERE user_id=?").run(user.id);
-    db.prepare("UPDATE product_orders SET contact_name='Pengguna terhapus', phone='', address='' WHERE user_id=?").run(user.id);
     db.prepare("UPDATE questions SET asked_by='Pengguna terhapus', body='(dihapus oleh pengguna)', hidden=1 WHERE user_id=?").run(user.id);
     db.prepare("UPDATE messages SET text='(dihapus oleh pengguna)' WHERE sender_user_id=?").run(user.id);
     db.prepare(`UPDATE consultants SET archived_at=COALESCE(archived_at,?), archive_reason='Pemilik menutup akun',

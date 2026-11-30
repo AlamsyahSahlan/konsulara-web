@@ -8,7 +8,6 @@ import { cancelUnpaidInvoice, createInvoice, expireStale, invoiceFor, type Invoi
 
 export const SUBSCRIPTION_PRICE_IDR = 49000;
 export const SUBSCRIPTION_DAYS = 30;
-export const SUBSCRIPTION_SHOP_DISCOUNT = 0.1;
 
 export type SubscriptionStatus = "menunggu_pembayaran" | "aktif" | "kedaluwarsa" | "dibatalkan";
 

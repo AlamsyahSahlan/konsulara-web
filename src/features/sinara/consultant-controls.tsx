@@ -87,7 +87,7 @@ export function ConsultantWalletSection({ record }: { record: ConsultantRecord }
               <p className="text-xs font-medium text-muted">Kinerja & Pencairan</p>
               <p className="font-serif text-2xl font-bold">{formatRupiah(wallet.transferredPayoutIdr ?? wallet.withdrawnIdr)}</p>
               <p className="text-xs text-muted">
-                Menunggu transfer Admin: {formatRupiah(wallet.pendingPayoutIdr ?? 0)} · {wallet.completedSessions} sesi · {wallet.completedOrders} jasa · {wallet.completedBookSales ?? 0} buku terjual
+                Menunggu transfer Admin: {formatRupiah(wallet.pendingPayoutIdr ?? 0)} · {wallet.completedSessions} sesi · {wallet.completedOrders} jasa
               </p>
             </Card>
           </div>

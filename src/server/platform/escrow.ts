@@ -13,7 +13,7 @@ import { conflict, forbidden, invalid, notFound, PlatformError } from "@/server/
 import { notify } from "@/server/platform/notify";
 
 export type EscrowStatus = "ditahan" | "masa_sanggah" | "sengketa" | "siap_cair" | "dicairkan" | "dikembalikan";
-export type EscrowKind = "booking" | "order" | "product";
+export type EscrowKind = "booking" | "order";
 export type PayoutStatus = "diproses" | "terkirim" | "ditolak";
 export type PayoutMode = "manual" | "otomatis";
 
@@ -88,7 +88,6 @@ export type ConsultantWalletView = {
   transferredPayoutIdr: number;
   completedSessions: number;
   completedOrders: number;
-  completedBookSales: number;
   autoPayoutEnabled: boolean;
   payoutSystemMode: "auto_simulated" | "manual";
   payouts: PayoutView[];
@@ -190,37 +189,6 @@ export function markEscrowRefunded(db: DatabaseSync, kind: EscrowKind, refId: st
     `UPDATE escrow_holds SET status='dikembalikan', resolution_note=COALESCE(?, resolution_note), updated_at=?
      WHERE kind=? AND ref_id=? AND status!='dicairkan'`,
   ).run(note ?? null, stamp, kind, refId);
-}
-
-export function releaseProductEscrow(db: DatabaseSync, orderId: string) {
-  const stamp = nowIso();
-  const prefix = `${orderId}:%`;
-  const pending = rows<{ consultant_id: string; amount_idr: number }>(
-    db.prepare("SELECT consultant_id, amount_idr FROM escrow_holds WHERE kind='product' AND ref_id LIKE ? AND status='ditahan'").all(prefix),
-  );
-  if (pending.length === 0) return;
-  db.prepare("UPDATE escrow_holds SET status='siap_cair', released_at=?, updated_at=? WHERE kind='product' AND ref_id LIKE ? AND status='ditahan'")
-    .run(stamp, stamp, prefix);
-  for (const item of pending) {
-    const owner = getRecord(item.consultant_id)?.ownerUserId;
-    if (owner) {
-      notify({
-        userId: owner,
-        event: "escrow.released",
-        title: "Hasil penjualan buku siap dicairkan",
-        body: `Pesanan buku fisik telah diterima pembeli. Bagi hasil Rp${item.amount_idr.toLocaleString("id-ID")} masuk ke Saldo Siap Cair.`,
-        link: "/portal-konsultan",
-      });
-    }
-  }
-}
-
-export function refundProductEscrow(db: DatabaseSync, orderId: string, note?: string) {
-  const stamp = nowIso();
-  db.prepare(
-    `UPDATE escrow_holds SET status='dikembalikan', resolution_note=COALESCE(?, resolution_note), updated_at=?
-     WHERE kind='product' AND ref_id LIKE ? AND status!='dicairkan'`,
-  ).run(note ?? null, stamp, `${orderId}:%`);
 }
 
 export function startEscrowGracePeriod(db: DatabaseSync, kind: EscrowKind, refId: string, now = new Date()) {
@@ -372,7 +340,6 @@ export function getConsultantWallet(user: SessionUser): ConsultantWalletView {
   };
   const completedSessions = Number((db.prepare("SELECT COUNT(*) AS n FROM bookings WHERE consultant_id=? AND status='selesai'").get(own.id) as { n: number }).n);
   const completedOrders = Number((db.prepare("SELECT COUNT(*) AS n FROM orders WHERE consultant_id=? AND status='selesai'").get(own.id) as { n: number }).n);
-  const completedBookSales = Number((db.prepare("SELECT COUNT(*) AS n FROM escrow_holds WHERE consultant_id=? AND kind='product' AND status IN ('siap_cair','dicairkan')").get(own.id) as { n: number }).n);
   const pendingPayoutIdr = Number((db.prepare("SELECT COALESCE(SUM(amount_idr),0) AS n FROM consultant_payouts WHERE consultant_id=? AND status='diproses'").get(own.id) as { n: number }).n);
   const transferredPayoutIdr = Number((db.prepare("SELECT COALESCE(SUM(amount_idr),0) AS n FROM consultant_payouts WHERE consultant_id=? AND status='terkirim'").get(own.id) as { n: number }).n);
   const settings = getConsultantSettings(own.id);
@@ -402,7 +369,6 @@ export function getConsultantWallet(user: SessionUser): ConsultantWalletView {
     transferredPayoutIdr,
     completedSessions,
     completedOrders,
-    completedBookSales,
     autoPayoutEnabled: settings.autoPayout,
     payoutSystemMode: platformConfig().PAYOUT_MODE,
     payouts,

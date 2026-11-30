@@ -34,8 +34,6 @@ import { POST as simulatePaid } from "@/app/api/invoices/[id]/simulate-paid/rout
 import { GET as messages, POST as sendMessage } from "@/app/api/conversations/[id]/messages/route";
 import { GET as myOrders, POST as createOrder } from "@/app/api/orders/route";
 import { POST as orderAction } from "@/app/api/orders/[id]/action/route";
-import { POST as createProductOrder } from "@/app/api/product-orders/route";
-import { POST as productAction } from "@/app/api/product-orders/[id]/action/route";
 import { POST as answerQuestion } from "@/app/api/community/questions/[id]/answers/route";
 import { POST as createReport } from "@/app/api/reports/route";
 import sitemap from "@/app/sitemap";
@@ -368,22 +366,17 @@ describe("penonaktifan dan penutupan akun", () => {
     expect(getDb().prepare("SELECT COUNT(*) AS n FROM invoices WHERE ref_id=?").get(booking.id)).toMatchObject({ n: 1 });
   });
 
-  it.each(["service", "product"] as const)("penutupan pembeli diblokir pesanan %s aktif dan tetap menyimpan riwayat sesudah dibatalkan", async (kind) => {
+  it("penutupan pembeli diblokir pesanan jasa aktif dan tetap menyimpan riwayat sesudah dibatalkan", async () => {
     const admin = await adminClient();
     const buyer = await signup();
-    const created = kind === "service"
-      ? await order(buyer.client, SERVICES[0].id)
-      : await buyer.client.call(createProductOrder, "POST", "/api/product-orders", { items: [{ productId: "harga-jual-titik-impas", qty: 1 }], contactName: "Budi Contoh", phone: "081234567890", address: "Jalan Contoh Nomor 15, Bandung 40111" });
+    const created = await order(buyer.client, SERVICES[0].id);
     expect(created.status).toBe(201);
     expect((await buyer.client.call(closeAccount, "DELETE", "/api/auth/account", { password: PASSWORD })).status).toBe(409);
     const id = created.json.order.id as string;
-    const action = kind === "service" ? orderAction : productAction;
-    const path = kind === "service" ? `/api/orders/${id}/action` : `/api/product-orders/${id}/action`;
-    expect((await admin.call(action, "POST", path, { action: "cancel", reason: REASON }, { id })).status).toBe(200);
+    expect((await admin.call(orderAction, "POST", `/api/orders/${id}/action`, { action: "cancel", reason: REASON }, { id })).status).toBe(200);
     expect((await buyer.client.call(closeAccount, "DELETE", "/api/auth/account", { password: PASSWORD })).status).toBe(200);
     expect(getDb().prepare("SELECT status FROM users WHERE id=?").get(buyer.user.id)).toMatchObject({ status: "deleted" });
     expect(getDb().prepare("SELECT COUNT(*) AS n FROM invoices WHERE ref_id=?").get(id)).toMatchObject({ n: 1 });
-    if (kind === "product") expect(getDb().prepare("SELECT contact_name, phone, address FROM product_orders WHERE id=?").get(id)).toMatchObject({ contact_name: "Pengguna terhapus", phone: "", address: "" });
   });
 
   it("tagihan kedaluwarsa dilepas sebelum arsip sehingga tidak mengunci profil selamanya", async () => {

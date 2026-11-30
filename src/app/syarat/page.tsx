@@ -20,12 +20,11 @@ export default function SyaratPage() {
         <p>Konsulara mempertemukan pebisnis dengan konsultan. Layanan ini masih tahap pengembangan: <strong>pembayaran bersifat simulasi</strong> (tidak ada uang yang berpindah dan tidak ada gateway pembayaran sungguhan), serta profil bertanda &quot;Profil contoh&quot; adalah data fiktif dengan rating dan ulasan contoh. Konsultan bertanda &quot;Terverifikasi&quot; adalah orang sungguhan yang profilnya diperiksa admin berdasarkan data yang mereka berikan; pemeriksaan ini bukan jaminan kualitas atau lisensi profesi.</p>
       </LegalSection>
 
-      <LegalSection id="akun" title="2. Akun, verifikasi konsultan, dan pengelolaan toko">
+      <LegalSection id="akun" title="2. Akun dan verifikasi konsultan">
         <ul className="list-inside list-disc space-y-1.5">
           <li>Anda bertanggung jawab atas kerahasiaan kata sandi dan aktivitas di akun Anda. Gunakan satu akun per orang.</li>
           <li>Akun dapat dinonaktifkan bila melanggar syarat ini, misalnya spam, penipuan, pemalsuan identitas, atau pelecehan.</li>
           <li><strong>Verifikasi konsultan:</strong> Pendaftar konsultan wajib melampirkan nomor HP aktif, foto wajah profil, data &amp; foto Kartu Tanda Penduduk (KTP), Daftar Riwayat Hidup (CV) format PDF, minimal 1 bukti keahlian (sertifikat/ijazah atau portofolio), serta rekening bank pencairan yang namanya sama persis dengan nama di KTP. Lulusan baru boleh mendaftar (pengalaman 0 tahun), dan tautan LinkedIn bersifat opsional. Profil baru tertahan sampai disetujui Admin, dan perubahan kredensial memerlukan verifikasi ulang. Jika terbukti konsultan palsu atau merugikan pemesan, Admin berhak menangguhkan akun dan membatalkan transaksi aktif dengan pengembalian dana penuh (simulasi).</li>
-          <li><strong>Kurasi Toko Konsulara:</strong> Pengguna umum tidak diizinkan mengunggah produk bebas ke Toko. Seluruh buku dikurasi dan diinput terpusat oleh Admin resmi (termasuk buku karya konsultan terverifikasi atau penerbit mitra yang lolos pemeriksaan hak cipta, mutu materi, dan stok).</li>
         </ul>
       </LegalSection>
 
@@ -57,11 +56,11 @@ export default function SyaratPage() {
       </LegalSection>
 
       <LegalSection id="konten" title="7. Konten dan dokumen">
-        <p>Buku panduan di Toko Konsulara, artikel bisnis, dan materi promosi yang dibuat Agen Promosi bersifat referensi umum dan perlu Anda periksa kesesuaiannya sebelum dipakai, termasuk kebenaran klaim promosi yang Anda sampaikan.</p>
+        <p>Artikel bisnis, jawaban komunitas, dan materi promosi yang dibuat Agen Promosi bersifat referensi umum dan perlu Anda periksa kesesuaiannya sebelum dipakai, termasuk kebenaran klaim promosi yang Anda sampaikan.</p>
       </LegalSection>
 
       <LegalSection id="batas" title="8. Batas tanggung jawab">
-        <p>Layanan disediakan apa adanya, tanpa jaminan ketersediaan atau ketepatan. Sejauh diizinkan hukum, pengelola tidak bertanggung jawab atas kerugian yang timbul dari penggunaan informasi, buku panduan, atau saran konsultan di sini.</p>
+        <p>Layanan disediakan apa adanya, tanpa jaminan ketersediaan atau ketepatan. Sejauh diizinkan hukum, pengelola tidak bertanggung jawab atas kerugian yang timbul dari penggunaan informasi atau saran konsultan di sini.</p>
       </LegalSection>
 
       <LegalSection id="data" title="9. Data dan privasi">

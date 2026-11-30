@@ -10,7 +10,7 @@ export default function robots(): MetadataRoute.Robots {
       allow: "/",
       disallow: [
         "/api/", "/office",
-        "/akun", "/janji", "/notifikasi", "/konsultasi", "/invoice", "/admin", "/portal-konsultan", "/masuk", "/daftar", "/toko/keranjang",
+        "/akun", "/janji", "/notifikasi", "/konsultasi", "/invoice", "/admin", "/portal-konsultan", "/masuk", "/daftar",
       ],
     }],
     sitemap: `${SITE_URL}/sitemap.xml`,

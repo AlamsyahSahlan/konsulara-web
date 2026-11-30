@@ -4,9 +4,8 @@ import { z } from "zod";
 
 import { parseSlot } from "@/features/sinara/booking";
 import { platformConfig } from "@/server/platform/config";
-import { getRecord } from "@/server/platform/consultants";
 import { audit, getDb, newId, nowIso, row, rows, transaction } from "@/server/platform/db";
-import { holdEscrow, markEscrowRefunded, refundProductEscrow } from "@/server/platform/escrow";
+import { holdEscrow, markEscrowRefunded } from "@/server/platform/escrow";
 import { conflict, forbidden, notFound, PlatformError } from "@/server/platform/errors";
 import { notify } from "@/server/platform/notify";
 import { getGateway, PAYMENT_METHOD_LABEL, type PaymentInstructions, type PaymentMethod } from "@/server/platform/payments";
@@ -14,12 +13,11 @@ import { consultantName, consultantRecipients, openConversation } from "@/server
 import type { SessionUser } from "@/server/platform/auth";
 
 export type InvoiceStatus = "belum_dibayar" | "dibayar" | "kedaluwarsa" | "dikembalikan" | "dibatalkan";
-export type InvoiceKind = "booking" | "order" | "product" | "subscription";
+export type InvoiceKind = "booking" | "order" | "subscription";
 
 const REF_TABLE: Record<InvoiceKind, string> = {
   booking: "bookings",
   order: "orders",
-  product: "product_orders",
   subscription: "subscriptions",
 };
 
@@ -114,7 +112,6 @@ export function refundInvoice(db: DatabaseSync, kind: InvoiceKind, refId: string
   if (!found || found.status !== "dibayar") return;
   db.prepare("UPDATE invoices SET status='dikembalikan', refunded_at=? WHERE id=?").run(nowIso(), found.id);
   if (kind === "booking" || kind === "order") markEscrowRefunded(db, kind, refId, note);
-  else if (kind === "product") refundProductEscrow(db, refId, note);
   const modeNote = found.gateway === "simulasi" ? " Pengembalian ini bersifat simulasi karena pembayaran juga simulasi." : "";
   notify({ userId, event: "invoice.refunded", title: "Dana dikembalikan", body: `Invoice ${found.number}: ${note}${modeNote}`, link: `/invoice/${found.id}`, whatsapp: true });
 }
@@ -173,70 +170,6 @@ export async function startPayment(user: SessionUser, id: string, method: Paymen
 
 type RefRow = { id: string; consultant_id: string; user_id: string; contact_name: string };
 
-export const CONSULTANT_BOOK_SHARE = 0.9;
-
-// Pesanan produk: barang digital langsung selesai dan bisa diunduh, pesanan berisi barang fisik masuk tahap dikemas.
-function payProductInvoice(actorId: string | null, found: InvoiceRow, sourceLabel: string): InvoiceView {
-  const ref = row<{ id: string; contact_name: string; has_physical: number; subtotal_idr: number }>(
-    getDb().prepare("SELECT id, contact_name, has_physical, subtotal_idr FROM product_orders WHERE id=?").get(found.ref_id),
-  );
-  if (!ref) throw notFound("Pesanan produk");
-  const consultantShares = new Map<string, number>();
-  transaction((db) => {
-    db.prepare("UPDATE invoices SET status='dibayar', paid_at=? WHERE id=? AND status='belum_dibayar'").run(nowIso(), found.id);
-    db.prepare("UPDATE product_orders SET status=?, updated_at=? WHERE id=? AND status='menunggu_pembayaran'").run(ref.has_physical ? "diproses" : "selesai", nowIso(), found.ref_id);
-    const items = rows<{ product_id: string; qty: number; unit_price_idr: number; consultant_id: string | null }>(
-      db.prepare(`SELECT i.product_id, i.qty, i.unit_price_idr, p.consultant_id
-                  FROM product_order_items i LEFT JOIN shop_products p ON p.id = i.product_id
-                  WHERE i.order_id = ?`).all(found.ref_id),
-    );
-    const rawSubtotal = items.reduce((acc, item) => acc + item.qty * item.unit_price_idr, 0);
-    const discountRatio = rawSubtotal > 0 ? Math.min(1, ref.subtotal_idr / rawSubtotal) : 1;
-    for (const item of items) {
-      if (!item.consultant_id) continue;
-      const lineNet = Math.round(item.qty * item.unit_price_idr * discountRatio * CONSULTANT_BOOK_SHARE);
-      if (lineNet > 0) consultantShares.set(item.consultant_id, (consultantShares.get(item.consultant_id) ?? 0) + lineNet);
-    }
-    for (const [consultantId, shareIdr] of consultantShares.entries()) {
-      holdEscrow(db, {
-        invoiceId: found.id,
-        consultantId,
-        userId: found.user_id,
-        kind: "product",
-        refId: `${found.ref_id}:${consultantId}`,
-        amountIdr: shareIdr,
-        initialStatus: ref.has_physical ? "ditahan" : "siap_cair",
-      });
-    }
-    audit(actorId, "invoice.paid", found.id, sourceLabel);
-  });
-  const suffix = sourceLabel === "simulasi" ? " (simulasi)" : "";
-  notify({
-    userId: found.user_id, event: "invoice.paid", title: "Pembayaran diterima", link: "/janji",
-    body: ref.has_physical ? `Invoice ${found.number} berhasil dibayar${suffix}. Pesananmu mulai dikemas.` : `Invoice ${found.number} berhasil dibayar${suffix}. Berkas digitalmu siap diunduh di Janji Saya.`,
-  });
-  for (const [consultantId, shareIdr] of consultantShares.entries()) {
-    const owner = getRecord(consultantId)?.ownerUserId;
-    if (owner) {
-      notify({
-        userId: owner,
-        event: "product.sold",
-        title: "Bukumu terjual di Toko Konsulara",
-        body: ref.has_physical
-          ? `Bukumu terjual! Bagi hasil 90% (Rp${shareIdr.toLocaleString("id-ID")}) ditahan aman sampai buku diterima pembeli.`
-          : `Bukumu terjual! Bagi hasil 90% (Rp${shareIdr.toLocaleString("id-ID")}) langsung masuk ke Saldo Siap Cair.`,
-        link: "/portal-konsultan",
-        whatsapp: true,
-      });
-    }
-  }
-  if (ref.has_physical) {
-    const admins = rows<{ id: string }>(getDb().prepare("SELECT id FROM users WHERE role='admin' AND status='active'").all());
-    for (const admin of admins) notify({ userId: admin.id, event: "product.new", title: "Pesanan produk baru", body: `${ref.contact_name} memesan barang fisik: ${found.description}. Mohon kemas dan kirim.`, link: "/admin", whatsapp: true });
-  }
-  return toInvoiceView(row<InvoiceRow>(getDb().prepare("SELECT * FROM invoices WHERE id=?").get(found.id))!);
-}
-
 function paySubscriptionInvoice(actorId: string | null, found: InvoiceRow, sourceLabel: string): InvoiceView {
   const sub = row<{ id: string }>(getDb().prepare("SELECT id FROM subscriptions WHERE id=?").get(found.ref_id));
   if (!sub) throw notFound("Langganan");
@@ -254,7 +187,7 @@ function paySubscriptionInvoice(actorId: string | null, found: InvoiceRow, sourc
     userId: found.user_id,
     event: "subscription.active",
     title: "Konsulara Plus aktif selama 30 hari",
-    body: `Invoice ${found.number} berhasil dibayar${suffix}. Diskon 10% Toko Konsulara dan manfaat anggota aktif sekarang.`,
+    body: `Invoice ${found.number} berhasil dibayar${suffix}. Keanggotaan Konsulara Plus aktif sekarang.`,
     link: "/langganan",
   });
   return toInvoiceView(row<InvoiceRow>(getDb().prepare("SELECT * FROM invoices WHERE id=?").get(found.id))!);
@@ -263,7 +196,6 @@ function paySubscriptionInvoice(actorId: string | null, found: InvoiceRow, sourc
 export function markInvoicePaidInternal(found: InvoiceRow, actorId: string | null, sourceLabel: string): InvoiceView {
   if (found.status === "dibayar") return toInvoiceView(found);
   if (found.status !== "belum_dibayar") throw conflict("Invoice ini tidak dapat dibayar lagi.");
-  if (found.kind === "product") return payProductInvoice(actorId, found, sourceLabel);
   if (found.kind === "subscription") return paySubscriptionInvoice(actorId, found, sourceLabel);
   const table = REF_TABLE[found.kind];
   const ref = row<RefRow>(getDb().prepare(`SELECT id, consultant_id, user_id, contact_name FROM ${table} WHERE id=?`).get(found.ref_id));

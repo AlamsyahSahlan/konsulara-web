@@ -2,13 +2,12 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Bell, ChevronDown, ClipboardList, Menu, Search, ShoppingCart } from "lucide-react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Bell, ChevronDown, ClipboardList, Menu, Search } from "lucide-react";
 
 import { Brand } from "@/components/brand";
 import { Modal } from "@/components/ui/modal";
 import { useAuth, type AuthUser } from "@/features/platform/auth-context";
-import { cartCount, getCartLines, getServerCartLines, subscribeCart } from "@/features/sinara/cart";
 import { CATEGORIES } from "@/features/sinara/categories";
 import { cn } from "@/lib/cn";
 
@@ -26,7 +25,6 @@ export const MAIN_MENU = [
   { href: "/konsultan", label: "Cari Konsultan" },
   { href: "/chat", label: "Chat Konsultan" },
   { href: "/langganan", label: "Langganan" },
-  { href: "/toko", label: "Konsulara Toko" },
   { href: "/office", label: "Kantor Virtual" },
 ] as const;
 
@@ -98,30 +96,6 @@ function activityLink(user: AuthUser | null): { href: string; label: string } {
   return { href: "/janji", label: "Aktivitas Saya" };
 }
 
-function useCartBadgeCount(): number {
-  const lines = useSyncExternalStore(subscribeCart, getCartLines, getServerCartLines);
-  return cartCount(lines);
-}
-
-function CartButton() {
-  const count = useCartBadgeCount();
-  return (
-    <Link
-      href="/toko/keranjang"
-      aria-label={count > 0 ? `Keranjang belanja, ${count} barang` : "Keranjang belanja"}
-      title="Keranjang belanja"
-      className={cn("relative inline-flex size-10 items-center justify-center rounded-full hover:bg-brand-soft", FOCUS)}
-    >
-      <ShoppingCart aria-hidden className="size-5" />
-      {count > 0 ? (
-        <span aria-hidden className="absolute right-0.5 top-0.5 min-w-4 rounded-full bg-accent px-1 text-center text-[10px] font-bold leading-4 text-accent-foreground">
-          {count > 99 ? "99+" : count}
-        </span>
-      ) : null}
-    </Link>
-  );
-}
-
 function UserArea() {
   const { user, unread, loading, logout } = useAuth();
   const router = useRouter();
@@ -130,7 +104,6 @@ function UserArea() {
   if (loading) return <div aria-hidden className="h-10 w-32 rounded-full bg-surface-muted" />;
   return (
     <div className="flex items-center gap-1.5 xl:gap-2">
-      {user?.role !== "admin" ? <CartButton /> : null}
       {user ? (
         <Link href={activity.href} aria-label={activity.label} title={activity.label} className={cn("inline-flex h-10 items-center gap-2 rounded-full px-2.5 text-sm font-semibold hover:bg-brand-soft", FOCUS)}>
           <ClipboardList aria-hidden className="size-5" />
@@ -178,7 +151,6 @@ function UserArea() {
 
 function MobileMenu({ onNavigate }: { onNavigate: () => void }) {
   const { user, unread, logout } = useAuth();
-  const cartTotal = useCartBadgeCount();
   const router = useRouter();
   const pathname = usePathname();
   const activity = activityLink(user);
@@ -188,11 +160,6 @@ function MobileMenu({ onNavigate }: { onNavigate: () => void }) {
     <div className="flex flex-col gap-1">
       <MobileSearch onDone={onNavigate} />
       {user ? <Link href={activity.href} onClick={onNavigate} className={cn(link, "bg-accent-soft text-accent-strong")}>{activity.label}</Link> : null}
-      {user?.role !== "admin" ? (
-        <Link href="/toko/keranjang" onClick={onNavigate} className={link}>
-          Keranjang Belanja{cartTotal > 0 ? ` (${cartTotal} barang)` : ""}
-        </Link>
-      ) : null}
       {all.map((item) => (
         <Link key={item.href} href={item.href} onClick={onNavigate} aria-current={pathname === item.href ? "page" : undefined} className={cn(link, pathname === item.href && "bg-brand-soft text-brand")}>{item.label}</Link>
       ))}
@@ -259,7 +226,6 @@ export function SiteHeader() {
           <Link href="/cari" aria-label="Buka halaman pencarian" title="Cari" className={cn("inline-flex size-10 items-center justify-center rounded-full hover:bg-brand-soft", FOCUS)}>
             <Search aria-hidden className="size-5" />
           </Link>
-          <CartButton />
           <button
             type="button"
             className={cn("inline-flex h-10 items-center gap-2 rounded-full border border-border-strong px-3.5 text-sm font-bold", FOCUS)}

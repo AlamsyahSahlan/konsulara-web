@@ -21,7 +21,6 @@ import { PortalOrders } from "@/features/sinara/order-lists";
 import { PortalCommunity } from "@/features/sinara/portal-community";
 import { generatePromo } from "@/features/sinara/promo";
 import type { ConsultantRecord } from "@/server/platform/consultants";
-import { ConsultantProductsSection } from "@/features/admin/products-panel";
 import { ConsultantServices } from "@/features/admin/services-panel";
 
 function CopyBlock({ label, text }: { label: string; text: string }) {
@@ -176,10 +175,6 @@ function RealConsultant({ userName }: { userName: string }) {
           <section aria-labelledby="kelola-jasa" className="space-y-4">
             <h2 id="kelola-jasa" className="font-serif text-2xl font-semibold">Kelola jasamu</h2>
             <ConsultantServices consultant={record} />
-          </section>
-          <section aria-labelledby="ajukan-buku" className="space-y-4">
-            <h2 id="ajukan-buku" className="font-serif text-2xl font-semibold">Buku & modul karyamu di Toko</h2>
-            <ConsultantProductsSection />
           </section>
           <section aria-labelledby="tanya-komunitas" className="space-y-4">
             <h2 id="tanya-komunitas" className="font-serif text-2xl font-semibold">Pertanyaan komunitas</h2>

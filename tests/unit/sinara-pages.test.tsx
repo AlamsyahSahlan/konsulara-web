@@ -365,8 +365,8 @@ describe("Kerangka situs publik", () => {
     route.pathname = "/masalah/omzet-turun";
     render(<PublicShell><p>Isi</p></PublicShell>);
     const services = within(screen.getByRole("navigation", { name: "Layanan" }));
-    expect(services.getAllByRole("link")).toHaveLength(8);
-    expect(services.getByRole("link", { name: "Toko" }).getAttribute("href")).toBe("/toko");
+    expect(services.getAllByRole("link")).toHaveLength(7);
+    expect(services.queryByRole("link", { name: "Toko" })).toBeNull();
     const account = within(screen.getByRole("navigation", { name: "Akun dan konsultan" }));
     expect(account.getByRole("link", { name: "Untuk Konsultan" }).getAttribute("href")).toBe("/portal-konsultan");
     expect(account.getByRole("link", { name: "Kantor Virtual Tim Agen" }).getAttribute("href")).toBe("/office");
@@ -387,20 +387,19 @@ describe("SEO", () => {
     expect(urls).toContain("http://localhost:3000/artikel/menguji-ide-usaha-modal-kecil");
     expect(urls).toContain("http://localhost:3000/jasa/pendampingan-nib");
     expect(urls).toContain(`http://localhost:3000/komunitas/${SEED_QUESTIONS[0].id}`);
-    expect(urls).toContain("http://localhost:3000/toko");
-    expect(urls.some((url) => url.includes("/toko/keranjang"))).toBe(false);
+    expect(urls.some((url) => url.includes("localhost:3000/toko"))).toBe(false);
     for (const path of ["/janji", "/dashboard", "/analyses", "/api", "/office", "/portal-konsultan", "/admin", "/akun", "/invoice", "/konsultasi", "/notifikasi", "/masuk"]) {
       expect(urls.some((url) => url.includes(`localhost:3000${path}`))).toBe(false);
     }
-    // 13 halaman tetap + 10 konsultan + 24 masalah + 22 artikel + 13 pertanyaan + 12 jasa
-    expect(urls).toHaveLength(13 + 10 + 24 + 22 + 13 + 12);
+    // 12 halaman tetap + 10 konsultan + 24 masalah + 22 artikel + 13 pertanyaan + 12 jasa
+    expect(urls).toHaveLength(12 + 10 + 24 + 22 + 13 + 12);
   });
 
   it("robots mengizinkan situs publik, melarang API, Kantor Virtual, dan halaman akun, dan menunjuk sitemap", () => {
     const result = robots();
     const rule = Array.isArray(result.rules) ? result.rules[0] : result.rules;
     expect(rule.allow).toBe("/");
-    expect(rule.disallow).toEqual(expect.arrayContaining(["/api/", "/office", "/akun", "/janji", "/admin", "/invoice", "/konsultasi", "/notifikasi", "/portal-konsultan", "/toko/keranjang"]));
+    expect(rule.disallow).toEqual(expect.arrayContaining(["/api/", "/office", "/akun", "/janji", "/admin", "/invoice", "/konsultasi", "/notifikasi", "/portal-konsultan"]));
     expect(result.sitemap).toBe("http://localhost:3000/sitemap.xml");
   });
 

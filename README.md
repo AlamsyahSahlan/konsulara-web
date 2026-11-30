@@ -12,14 +12,14 @@ Pemetaan dari Alodokter ke Konsulara dan rincian alurnya ada di [docs/alur-konsu
 | Chat dengan dokter | **Chat Agen** (CHIKA) untuk arahan awal, lalu **Ruang Chat** langsung dengan konsultan setelah sesi dikonfirmasi | `/chat`, `/konsultasi`, `/konsultasi/[id]` |
 | Cari dokter spesialis | **Cari Konsultan** menurut bidang, kota, tarif, ketersediaan, dan filter tatap muka; profil terverifikasi memuat ulasan | `/konsultan`, `/konsultan/[id]` |
 | Buat janji | **Janji Saya**: pilih slot, bayar invoice, unduh kuitansi PDF, konfirmasi penyelesaian sesi atau ajukan komplain perlindungan dana, beri ulasan | `/janji`, `/invoice/[id]` |
-| Langganan proteksi | **Konsulara Plus**: keanggotaan 30 hari dengan potongan harga otomatis 10% di Toko Konsulara | `/langganan` |
+| Langganan proteksi | **Konsulara Plus**: keanggotaan 30 hari tanpa perpanjangan otomatis dengan kuitansi PDF resmi | `/langganan` |
 | Penyakit A-Z | **Masalah Bisnis A-Z**: 24 masalah dengan ciri, penyebab, langkah awal, dan kapan perlu konsultan | `/masalah`, `/masalah/[slug]` |
 | Artikel kesehatan | **Artikel Bisnis** (22 artikel bawaan plus artikel yang ditulis admin) tanpa perlu daftar | `/artikel`, `/artikel/[slug]` |
 | Komunitas | **Komunitas Tanya-Jawab**: pebisnis bertanya, konsultan terverifikasi menjawab, konten dapat dilaporkan | `/komunitas`, `/komunitas/[id]` |
-| Aloshop / toko | **Toko Konsulara** (`/toko`): toko buku cetak fisik serta buku digital (PDF dan templat CSV) dalam empat kategori usaha. Admin dapat menambah buku cetak maupun mengunggah berkas PDF/CSV buku digital baru, foto sampul, dan tautan Shopee. Konsultan terverifikasi juga dapat mengajukan buku/modul karyanya lewat Portal Konsultan untuk dikurasi Admin dengan bagi hasil 90% ke Dompet Penghasilan | `/toko`, `/toko/[id]`, `/toko/keranjang`, `/jasa`, `/jasa/[id]` |
-| Portal dokter / mitra | **Portal Konsultan**: daftar, lengkapi profil, unggah KTP/sertifikat, atur kuota harian & cuti, kelola sesi & jasa, ajukan buku di Toko, tarik saldo penghasilan, jawab komunitas, promosi bersama PROMA | `/portal-konsultan` |
+| Jasa konsultan | **Jasa Konsultan**: katalog jasa siap pesan (pembukuan, perizinan, pemasaran, operasional) dari konsultan terverifikasi atau profil contoh | `/jasa`, `/jasa/[id]` |
+| Portal dokter / mitra | **Portal Konsultan**: daftar, lengkapi profil, unggah KTP/sertifikat, atur kuota harian & cuti, kelola sesi & jasa, tarik saldo penghasilan, jawab komunitas, promosi bersama PROMA | `/portal-konsultan` |
 | Akun, lupa sandi, notifikasi | Daftar, masuk, pemulihan kata sandi mandiri, profil, ganti kata sandi, hapus akun, notifikasi dalam aplikasi | `/daftar`, `/masuk`, `/lupa-sandi`, `/akun`, `/notifikasi` |
-| Admin | **Dashboard Admin**: verifikasi konsultan (terkunci sampai KTP lengkap), sengketa dana, persetujuan transfer pencairan konsultan, kurasi buku & pesanan toko, laporan penyalahgunaan, artikel, pengguna, antrean pesan, cadangan SQLite, catatan audit | `/admin` |
+| Admin | **Dashboard Admin**: verifikasi konsultan (terkunci sampai KTP lengkap), sengketa dana, persetujuan transfer pencairan konsultan, laporan penyalahgunaan, artikel, pengguna, antrean pesan, cadangan SQLite, catatan audit | `/admin` |
 | Kantor Virtual 3D | **Kantor Virtual**: simulasi interaktif 3D enam karakter agen Konsulara | `/office` |
 | Tentang, privasi, syarat | Halaman kepercayaan yang jujur tentang sifat layanan | `/tentang`, `/privasi`, `/syarat` |
 

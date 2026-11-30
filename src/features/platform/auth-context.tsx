@@ -3,7 +3,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { api } from "@/features/platform/api-client";
-import { clearCart } from "@/features/sinara/cart";
 
 export type Role = "pebisnis" | "konsultan" | "admin";
 export type AuthUser = { id: string; email: string; name: string; phone: string | null; role: Role; createdAt: string };
@@ -55,7 +54,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     try { await api("/api/auth/logout", { method: "POST", body: {} }); } catch { /* sesi tetap dianggap berakhir di klien */ }
-    clearCart();
     setUser(null);
     setUnread(0);
   }, []);

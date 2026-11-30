@@ -24,7 +24,6 @@ import { GET as getDeliverable } from "@/app/api/orders/[id]/deliverables/[itemI
 import { GET as invoicePdf } from "@/app/api/invoices/[id]/pdf/route";
 import { GET as getSubscription, POST as createSubscription } from "@/app/api/subscriptions/route";
 import { DELETE as cancelSubscription } from "@/app/api/subscriptions/[id]/route";
-import { POST as productOrderCreate } from "@/app/api/product-orders/route";
 import { GET as adminBackup } from "@/app/api/admin/backup/route";
 import { GET as bookingsList, POST as bookingCreate } from "@/app/api/bookings/route";
 import { GET as bookingGet } from "@/app/api/bookings/[id]/route";
@@ -919,7 +918,7 @@ describe("perlindungan anti-konsultan palsu, escrow, dan pengaturan praktik kons
     expect(downloaded.headers.get("content-type")).toBe("application/pdf");
   });
 
-  it("menerbitkan kuitansi PDF, mengaktifkan Konsulara Plus dengan diskon toko 10%, menampilkan pelaku audit, dan mengunduh backup SQLite admin", async () => {
+  it("menerbitkan kuitansi PDF, mengaktifkan Konsulara Plus, menampilkan pelaku audit, dan mengunduh backup SQLite admin", async () => {
     const admin = await adminClient();
     const buyer = await signup("pebisnis", "Anggota Plus");
     const stranger = await signup("pebisnis", "Orang Asing");
@@ -946,18 +945,7 @@ describe("perlindungan anti-konsultan palsu, escrow, dan pengaturan praktik kons
     expect(pdfRes.headers.get("content-type")).toBe("application/pdf");
     expect(String(pdfRes.json).slice(0, 5)).toBe("%PDF-");
 
-    // 3. Anggota aktif Konsulara Plus otomatis mendapat diskon 10% di Toko Konsulara (59000 -> 53100)
-    const shopOrder = await buyer.client.call(productOrderCreate, "POST", "/api/product-orders", {
-      items: [{ productId: "ebook-mulai-usaha", qty: 1 }],
-      contactName: "Anggota Plus",
-      phone: "081234567890",
-      address: "",
-    });
-    expect(shopOrder.status).toBe(201);
-    expect(shopOrder.json.order.totalIdr).toBe(53100);
-    expect(shopOrder.json.order.invoice.description).toContain("Diskon 10% Konsulara Plus");
-
-    // 4. Dashboard Admin: ringkasan langganan & escrow, pencarian audit dengan nama/email pelaku, dan backup SQLite
+    // 3. Dashboard Admin: ringkasan langganan & escrow, pencarian audit dengan nama/email pelaku, dan backup SQLite
     const ov = (await admin.call(adminOverview, "GET", "/api/admin/overview")).json.overview;
     expect(ov.subscriptions.aktif).toBe(1);
     expect(ov.escrow).toMatchObject({ sengketa: 0 });

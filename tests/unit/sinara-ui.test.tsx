@@ -6,7 +6,6 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { PublicShell } from "@/components/layout/public-shell";
 import { AuthProvider } from "@/features/platform/auth-context";
 import { BookingPanel } from "@/features/sinara/booking-panel";
-import { addToCart, clearCart, getCartLines } from "@/features/sinara/cart";
 import { ChatView } from "@/features/sinara/chat-view";
 import { ConsultantDirectory } from "@/features/sinara/consultant-directory";
 import { ConsultantPortal } from "@/features/sinara/consultant-portal";
@@ -71,7 +70,7 @@ describe("PublicShell", () => {
     route.pathname = "/konsultan/rina-kusuma";
     render(<PublicShell><p>Isi halaman</p></PublicShell>);
     const nav = within(screen.getByRole("navigation", { name: "Navigasi utama" }));
-    expect(nav.getAllByRole("link").map((link) => link.textContent)).toEqual(["Cari Konsultan", "Chat Konsultan", "Langganan", "Konsulara Toko", "Kantor Virtual"]);
+    expect(nav.getAllByRole("link").map((link) => link.textContent)).toEqual(["Cari Konsultan", "Chat Konsultan", "Langganan", "Kantor Virtual"]);
     expect(nav.getByRole("link", { name: "Cari Konsultan" }).getAttribute("aria-current")).toBe("page");
     expect(nav.getByRole("link", { name: "Chat Konsultan" }).getAttribute("aria-current")).toBeNull();
     expect(screen.getByText("Isi halaman")).toBeTruthy();
@@ -103,24 +102,6 @@ describe("PublicShell", () => {
     route.pathname = "/artikel";
     render(<PublicShell><p>Isi</p></PublicShell>);
     expect(screen.queryByRole("link", { name: "Chat konsultan sekarang" })).toBeNull();
-  });
-
-  it("menampilkan ikon keranjang belanja beserta jumlah barang di header dan mengosongkannya saat keluar akun", async () => {
-    clearCart();
-    addToCart("ebook-mulai-usaha", 2);
-    respond("GET /api/auth/me", () => ({
-      user: { id: "u1", email: "budi@contoh.test", name: "Budi Contoh", phone: null, role: "pebisnis", createdAt: "2026-10-01T00:00:00.000Z" },
-      unread: 0,
-    }));
-    respond("POST /api/auth/logout", () => ({ ok: true }));
-    render(<PublicShell><p>Isi</p></PublicShell>);
-
-    const cartLinks = await screen.findAllByRole("link", { name: "Keranjang belanja, 2 barang" });
-    expect(cartLinks[0].getAttribute("href")).toBe("/toko/keranjang");
-
-    fireEvent.click(await screen.findByRole("button", { name: "Menu akun" }));
-    fireEvent.click(screen.getByRole("button", { name: "Keluar" }));
-    await waitFor(() => expect(getCartLines()).toHaveLength(0));
   });
 });
 describe("ProblemChecker", () => {

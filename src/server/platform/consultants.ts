@@ -391,9 +391,8 @@ export function removeConsultant(admin: SessionUser, id: string, input: z.infer<
       UNION ALL SELECT 1 FROM conversations WHERE consultant_id=?
       UNION ALL SELECT 1 FROM answers WHERE consultant_id=?
       UNION ALL SELECT 1 FROM consulting_services WHERE consultant_id=?
-      UNION ALL SELECT 1 FROM shop_products WHERE consultant_id=?
       UNION ALL SELECT 1 FROM consultant_payouts WHERE consultant_id=?
-      UNION ALL SELECT 1 FROM reports WHERE target_type='consultant' AND target_id=? LIMIT 1`).get(id, id, id, id, id, id, id, id, id);
+      UNION ALL SELECT 1 FROM reports WHERE target_type='consultant' AND target_id=? LIMIT 1`).get(id, id, id, id, id, id, id, id);
     if (related) throw conflict("Profil memiliki riwayat, laporan, atau jasa terkait dan tidak boleh dihapus permanen. Biarkan tetap di arsip.");
     tx.prepare("DELETE FROM consultants WHERE id=?").run(id);
     audit(admin.id, "consultant.delete", id, `${input.purpose}: ${input.reason}`);

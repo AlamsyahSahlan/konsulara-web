@@ -44,18 +44,17 @@ export default function TentangPage() {
         </ul>
       </LegalSection>
 
-      <LegalSection id="keamanan-kualitas" title="Perlindungan dari konsultan palsu & kurasi buku">
+      <LegalSection id="keamanan-kualitas" title="Perlindungan dari konsultan palsu">
         <ul className="list-inside list-disc space-y-1.5">
           <li><strong>Saringan konsultan berlapis:</strong> Pendaftar konsultan tidak langsung tampil di publik. Admin memeriksa foto wajah, Kartu Tanda Penduduk (KTP), Daftar Riwayat Hidup (CV) PDF, bukti keahlian, dan rekening bank atas nama KTP sebelum memberi status Terverifikasi. Perubahan bidang keahlian atau kredensial wajib melewati verifikasi ulang.</li>
           <li><strong>Perlindungan pelanggan:</strong> Pemesan mengirim permintaan janji tanpa membayar dulu. Setelah konsultan setuju, pembayaran dilakukan dalam 1 jam dan dana ditahan aman di sistem sampai sesi 60 menit selesai dan dikonfirmasi klien (atau lewat 24 jam tanpa komplain). Ulasan hanya dapat ditulis pemesan yang sesinya selesai.</li>
-          <li><strong>Kurasi buku terpusat di Toko:</strong> Siapa saja <em>tidak</em> bebas memasukkan buku ke <Link href="/toko" className="underline underline-offset-4">Toko Konsulara</Link>. Katalog buku dikelola penuh oleh Tim Admin (toko resmi platform) atau berasal dari pengajuan konsultan terverifikasi dan penerbit mitra yang sudah lolos pemeriksaan isi, hak cipta, dan stok.</li>
         </ul>
       </LegalSection>
 
       <LegalSection id="batas" title="Batasan yang perlu diketahui">
         <ul className="list-inside list-disc space-y-1.5">
           <li>Hasil agen adalah hipotesis awal, bukan penilaian profesional dan bukan jaminan hasil usaha.</li>
-          <li>Artikel dan buku panduan bersifat edukasi umum, bukan nasihat hukum, pajak, atau keuangan yang disesuaikan dengan kondisi usahamu.</li>
+          <li>Artikel dan jawaban komunitas bersifat edukasi umum, bukan nasihat hukum, pajak, atau keuangan yang disesuaikan dengan kondisi usahamu.</li>
           <li>Pembayaran belum nyata (mode bawaan masih simulasi, dukungan Midtrans opsional), dan notifikasi email/WhatsApp dicatat di antrean Admin bila penyedia kirim pesan belum dihubungkan.</li>
           <li>Verifikasi konsultan memeriksa kelengkapan dokumen yang diberikan, bukan menjamin lisensi profesi atau hasil usaha.</li>
         </ul>

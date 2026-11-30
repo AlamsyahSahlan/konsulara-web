@@ -19,7 +19,6 @@ const STATIC_ROUTES: readonly { path: string; priority: number }[] = [
   { path: "/komunitas", priority: 0.7 },
   { path: "/jasa", priority: 0.7 },
   { path: "/langganan", priority: 0.7 },
-  { path: "/toko", priority: 0.7 },
   { path: "/tentang", priority: 0.4 },
   { path: "/privasi", priority: 0.3 },
   { path: "/syarat", priority: 0.3 },

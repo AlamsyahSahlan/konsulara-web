@@ -27,16 +27,16 @@ const PRICE_IDR = 49000;
 const CTA = "inline-flex min-h-12 items-center justify-center rounded-md bg-accent px-6 py-3 text-base font-bold text-accent-foreground shadow-sm transition-colors hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
 const BENEFITS = [
-  { strong: "Diskon otomatis 10%", rest: "untuk seluruh buku cetak & digital di Toko Konsulara selama 30 hari" },
   { strong: "Aktif 30 hari penuh", rest: "tanpa perpanjangan otomatis — bisa berhenti kapan saja" },
   { strong: "Kuitansi PDF resmi", rest: "langsung tersedia di halaman Invoice setelah pembayaran tercatat" },
+  { strong: "Lencana keanggotaan aktif", rest: "tercatat di akun Konsulara selama masa berlaku 30 hari" },
 ];
 
 const TESTIMONIALS = [
-  { seed: "langganan-1", name: "Pemilik warung makan", city: "Makassar", text: "Saya rutin beli buku panduan pembukuan dan stok di Toko Konsulara. Pakai Konsulara Plus langsung hemat 10% di keranjang belanja." },
-  { seed: "langganan-2", name: "Penjual hijab online", city: "Bandung", text: "Potongan 10% untuk e-book dan buku pemasaran sangat terasa waktu saya borong materi belajar untuk tim toko." },
-  { seed: "langganan-3", name: "Pemilik laundry", city: "Surabaya", text: "Tidak ada perpanjangan otomatis, jadi saya tenang mencoba sebulan dulu sambil belanja panduan legalitas usaha." },
-  { seed: "langganan-4", name: "Pemilik kedai kopi", city: "Yogyakarta", text: "Kuitansi PDF-nya rapi untuk dicatat di pembukuan usaha. Kalau butuh diskusi langsung, saya tetap pesan sesi 60 menit terpisah." },
+  { seed: "langganan-1", name: "Pemilik warung makan", city: "Makassar", text: "Pendaftarannya cepat dan jelas. Saya bisa memantau seluruh riwayat transaksi dan kuitansi PDF langsung dari akun." },
+  { seed: "langganan-2", name: "Penjual hijab online", city: "Bandung", text: "Tidak ada perpanjangan otomatis, jadi saya tenang mencoba keanggotaan sebulan dulu tanpa khawatir terpotong mendadak." },
+  { seed: "langganan-3", name: "Pemilik laundry", city: "Surabaya", text: "Setiap butuh diskusi mendalam soal usaha, saya tetap pesan sesi 60 menit sesuai jadwal konsultan yang cocok." },
+  { seed: "langganan-4", name: "Pemilik kedai kopi", city: "Yogyakarta", text: "Kuitansi PDF-nya rapi untuk dicatat di pembukuan usaha setiap bulan." },
 ];
 
 const INFO = [
@@ -50,7 +50,7 @@ const INFO = [
   },
   {
     q: "Syarat & ketentuan",
-    a: ["Diskon 10% diterapkan otomatis di keranjang Toko Konsulara selama keanggotaan aktif.", "Konsulara Plus tidak mencakup potongan atau paket sesi konsultasi maupun Jasa konsultan. Setiap sesi konsultasi tetap berdurasi 60 menit dengan harga penuh dan dipesan terpisah.", "Saran konsultan dan materi buku bukan nasihat hukum, pajak, atau keuangan yang mengikat."],
+    a: ["Keanggotaan berlaku selama 30 hari sejak pembayaran tercatat dan tidak diperpanjang otomatis.", "Konsulara Plus tidak mencakup potongan atau paket sesi konsultasi maupun Jasa konsultan. Setiap sesi konsultasi tetap berdurasi 60 menit dengan harga penuh dan dipesan terpisah.", "Saran konsultan bukan nasihat hukum, pajak, atau keuangan yang mengikat."],
   },
   {
     q: "Pertanyaan yang sering ditanyakan",
@@ -121,7 +121,7 @@ export function SubscriptionPage() {
             <Badge tone="success">Aktif s.d. {currentSub.endsAt ? formatDateTime(currentSub.endsAt) : "30 hari"}</Badge>
           </div>
           <p className="text-sm text-muted">
-            Diskon otomatis 10% di Toko Konsulara sudah aktif untuk akunmu.
+            Keanggotaan Konsulara Plus sudah aktif untuk akunmu.
             {currentSub.invoice ? <> Lihat atau unduh kuitansi di <Link href={`/invoice/${currentSub.invoice.id}`} className="font-medium underline underline-offset-4">Invoice {currentSub.invoice.number}</Link>.</> : null}
           </p>
         </Card>
@@ -161,7 +161,7 @@ export function SubscriptionPage() {
           </ul>
           <div className="flex flex-wrap items-center gap-3">
             {currentSub?.status === "aktif" ? (
-              <Link href="/toko" className={CTA}>Belanja Buku Diskon 10%</Link>
+              <Link href="/konsultan" className={CTA}>Cari Konsultan</Link>
             ) : (
               <button type="button" disabled={busy || user?.role === "admin"} onClick={() => void start()} className={cn(CTA, "disabled:opacity-60")}>
                 {busy ? "Memproses..." : currentSub?.status === "menunggu_pembayaran" ? "Lanjutkan Pembayaran" : "Mulai Langganan"}

@@ -88,7 +88,7 @@ export function InvoicePage({ id }: { id: string }) {
         <p className="text-sm">{invoice.description}</p>
         <p className="font-serif text-3xl font-semibold">{formatRupiah(invoice.amountIdr)}</p>
         {invoice.status === "belum_dibayar" ? (
-          <p className="text-sm text-muted">Bayar sebelum {formatDateTime(invoice.expiresAt)}{remaining !== null ? ` (sisa sekitar ${remaining} menit)` : ""}. Setelah itu pemesanan kedaluwarsa{invoice.kind === "product" ? "." : " dan jadwal dilepas."}</p>
+          <p className="text-sm text-muted">Bayar sebelum {formatDateTime(invoice.expiresAt)}{remaining !== null ? ` (sisa sekitar ${remaining} menit)` : ""}. Setelah itu pemesanan kedaluwarsa dan jadwal dilepas.</p>
         ) : null}
         {invoice.status === "dibayar" && invoice.paidAt ? <p className="text-sm text-muted">Dibayar {formatDateTime(invoice.paidAt)} lewat {invoice.methodLabel ?? "metode simulasi"}.</p> : null}
         {invoice.status === "dikembalikan" && invoice.refundedAt ? <p className="text-sm text-muted">Dikembalikan {formatDateTime(invoice.refundedAt)}. Pengembalian ini hanya catatan simulasi.</p> : null}
@@ -145,13 +145,9 @@ export function InvoicePage({ id }: { id: string }) {
         </Card>
       ) : null}
 
-      {invoice.status === "dibayar" && invoice.kind === "product" ? (
-        <Alert tone="success" title="Pembayaran tercatat. Pesananmu diproses.">
-          Produk digital bisa langsung diunduh di Janji Saya, bagian Pesanan produk. Barang fisik dikemas lalu dikirim, dan statusnya terlihat di halaman yang sama.
-        </Alert>
-      ) : invoice.status === "dibayar" && invoice.kind === "subscription" ? (
+      {invoice.status === "dibayar" && invoice.kind === "subscription" ? (
         <Alert tone="success" title="Konsulara Plus aktif selama 30 hari!">
-          Langgananmu sudah aktif. Diskon otomatis 10% di Toko Konsulara dan manfaat keanggotaan kini langsung berlaku pada akunmu.
+          Keanggotaan Konsulara Plus kamu sudah aktif selama 30 hari.
         </Alert>
       ) : invoice.status === "dibayar" && invoice.kind === "booking" ? (
         <Alert tone="success" title="Pembayaran tercatat. Sesi terkonfirmasi & Ruang Chat terbuka.">
@@ -168,11 +164,9 @@ export function InvoicePage({ id }: { id: string }) {
           href={invoice.kind === "subscription" ? "/langganan" : "/janji"}
           className={buttonVariants({ variant: invoice.status === "belum_dibayar" ? "secondary" : "primary" })}
         >
-          {invoice.kind === "product" ? "Ke Pesanan Saya" : invoice.kind === "subscription" ? "Ke Halaman Langganan" : "Ke Janji Saya"}
+          {invoice.kind === "subscription" ? "Ke Halaman Langganan" : "Ke Janji Saya"}
         </Link>
-        {invoice.kind === "product"
-          ? <Link href="/toko" className={buttonVariants({ variant: "ghost" })}>Belanja lagi</Link>
-          : <Link href="/konsultan" className={buttonVariants({ variant: "ghost" })}>Cari konsultan lain</Link>}
+        <Link href="/konsultan" className={buttonVariants({ variant: "ghost" })}>Cari konsultan lain</Link>
       </div>
     </div>
   );
