@@ -145,11 +145,7 @@ export function InvoicePage({ id }: { id: string }) {
         </Card>
       ) : null}
 
-      {invoice.status === "dibayar" && invoice.kind === "subscription" ? (
-        <Alert tone="success" title="Konsulara Plus aktif selama 30 hari!">
-          Keanggotaan Konsulara Plus kamu sudah aktif selama 30 hari.
-        </Alert>
-      ) : invoice.status === "dibayar" && invoice.kind === "booking" ? (
+      {invoice.status === "dibayar" && invoice.kind === "booking" ? (
         <Alert tone="success" title="Pembayaran tercatat. Sesi terkonfirmasi & Ruang Chat terbuka.">
           Konsultan sudah menyetujui janjimu dan pembayaran telah diterima. Kamu bisa langsung membuka Ruang Chat dari halaman Janji Saya.
         </Alert>
@@ -161,10 +157,10 @@ export function InvoicePage({ id }: { id: string }) {
 
       <div className="flex flex-wrap gap-2">
         <Link
-          href={invoice.kind === "subscription" ? "/langganan" : "/janji"}
+          href="/janji"
           className={buttonVariants({ variant: invoice.status === "belum_dibayar" ? "secondary" : "primary" })}
         >
-          {invoice.kind === "subscription" ? "Ke Halaman Langganan" : "Ke Janji Saya"}
+          Ke Janji Saya
         </Link>
         <Link href="/konsultan" className={buttonVariants({ variant: "ghost" })}>Cari konsultan lain</Link>
       </div>

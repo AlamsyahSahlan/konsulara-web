@@ -35,7 +35,6 @@ type Overview = {
   orders: { total: number };
   invoices: { dibayar: number; nilaiDibayarIdr: number };
   escrow?: { ditahanIdr: number; sengketa: number; siapCairIdr: number; pencairanMenunggu?: number };
-  subscriptions?: { aktif: number };
   storage?: { mode: "turso-cloud" | "vercel-ephemeral" | "sqlite-local"; encryptedBlobs: boolean };
   openReports: number; questions: number; outbox: number;
 };
@@ -65,9 +64,6 @@ export function OverviewPanel() {
       ["Saldo siap cair konsultan", formatRupiah(o.escrow.siapCairIdr)],
       ["Pencairan menunggu transfer", String(o.escrow.pencairanMenunggu ?? 0), (o.escrow.pencairanMenunggu ?? 0) > 0 ? "Perlu ditransfer" : undefined],
     );
-  }
-  if (o.subscriptions) {
-    stats.push(["Anggota Konsulara Plus aktif", String(o.subscriptions.aktif)]);
   }
   return (
     <div className="space-y-4">

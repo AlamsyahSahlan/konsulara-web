@@ -1,13 +1,8 @@
-import Link from "next/link";
-import { ChevronDown, Quote } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
-import { buttonVariants } from "@/components/ui/button";
 import { ARTICLES } from "@/features/sinara/articles";
 import { CATEGORIES } from "@/features/sinara/categories";
 import { PublicConsultantCount } from "@/features/sinara/public-consultants";
-import { PortraitIllustration } from "@/features/sinara/portrait";
 import { PROBLEMS } from "@/features/sinara/problems";
 import { PublicServiceCount } from "@/features/sinara/service-catalog";
 
@@ -30,66 +25,6 @@ export function ContentStats() {
           </div>
         ))}
       </dl>
-    </section>
-  );
-}
-
-export function PromoBanners() {
-  return (
-    <section aria-label="Penawaran" className="grid gap-4 md:grid-cols-2">
-      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-brand/30 bg-brand-soft p-6">
-        <div className="space-y-2">
-          <Badge tone="info">Gratis</Badge>
-          <h2 className="font-serif text-2xl font-medium">Cek Masalah tanpa daftar</h2>
-          <p className="text-sm leading-relaxed">Ceritakan masalah usahamu, dapatkan dugaan bidang, tingkat urgensi, dan langkah awal. Tidak perlu akun.</p>
-        </div>
-        <Link href="/cek-masalah" className={buttonVariants({ className: "self-start" })}>Mulai Cek Masalah</Link>
-      </div>
-      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-accent/40 bg-accent-soft p-6">
-        <div className="space-y-2">
-          <Badge tone="warning">Baru</Badge>
-          <h2 className="font-serif text-2xl font-medium">Konsultasi tatap muka</h2>
-          <p className="text-sm leading-relaxed">Pilih konsultan yang bisa ditemui langsung di kotanya, atau pesan jasa siap pakai seperti pembukuan, perizinan, dan audit toko online.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link href="/konsultan" className={buttonVariants({ variant: "secondary" })}>Cari Konsultan</Link>
-          <Link href="/jasa" className={buttonVariants({ variant: "ghost" })}>Lihat Jasa</Link>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-const TESTIMONIALS = [
-  { seed: "contoh-ulasan-1", name: "Pemilik kedai kopi", city: "Makassar", text: "Setelah cerita lewat Cek Masalah, saya jadi tahu masalahnya ada di pemasaran, bukan di rasa. Langkah awalnya jelas dan bisa langsung dicoba." },
-  { seed: "contoh-ulasan-2", name: "Penjual kue rumahan", city: "Surabaya", text: "Saya baca artikel dan bertanya di Komunitas dulu, lalu lanjut sesi 60 menit dengan konsultan keuangan. Pembahasannya langsung tepat sasaran." },
-  { seed: "contoh-ulasan-3", name: "Pemilik toko pakaian", city: "Bandung", text: "Buku panduan harga jual di Toko Konsulara membuat saya sadar beberapa produk ternyata hampir tidak untung. Harga akhirnya saya sesuaikan." },
-];
-
-export function Testimonials() {
-  return (
-    <section aria-labelledby="ulasan" className="space-y-5">
-      <div className="space-y-2">
-        <h2 id="ulasan" className="font-serif text-2xl font-medium sm:text-3xl">Cerita pengguna (contoh)</h2>
-        <p className="text-sm text-muted">Ulasan berikut ditulis sebagai contoh tampilan untuk demo. Bukan dari pengguna nyata.</p>
-      </div>
-      <ul className="grid gap-4 md:grid-cols-3">
-        {TESTIMONIALS.map((item) => (
-          <li key={item.seed} className="flex">
-            <Card as="article" className="flex w-full flex-col gap-4">
-              <Quote aria-hidden className="size-6 text-accent" />
-              <p className="text-sm leading-relaxed">{item.text}</p>
-              <div className="mt-auto flex items-center gap-3 border-t border-border pt-4">
-                <span aria-hidden className="inline-flex size-10 shrink-0 overflow-hidden rounded-full ring-2 ring-border"><PortraitIllustration seed={item.seed} className="size-full" /></span>
-                <div>
-                  <p className="text-sm font-semibold">{item.name}</p>
-                  <p className="text-xs text-muted">{item.city} · <Badge tone="warning" className="align-middle">Contoh</Badge></p>
-                </div>
-              </div>
-            </Card>
-          </li>
-        ))}
-      </ul>
     </section>
   );
 }

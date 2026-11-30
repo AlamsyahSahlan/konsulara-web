@@ -78,7 +78,7 @@ Semua agen berjalan sebagai **MOCK** secara default: pencocokan kata kunci dan t
 
 ## Belum tersedia
 
-Gateway pembayaran nyata (pembayaran, langganan Konsulara Plus, pencairan konsultan, dan pengembalian dana masih simulasi), pengiriman email dan WhatsApp nyata (kode pemulihan kata sandi dan pemberitahuan dicatat di antrean sampai penyedia dihubungkan), chat realtime berbasis WebSocket (saat ini polling tiap beberapa detik), PWA, serta kesiapan infrastruktur rilis publik skala besar.
+Gateway pembayaran nyata (pembayaran, pencairan konsultan, dan pengembalian dana masih simulasi), pengiriman email dan WhatsApp nyata (kode pemulihan kata sandi dan pemberitahuan dicatat di antrean sampai penyedia dihubungkan), chat realtime berbasis WebSocket (saat ini polling tiap beberapa detik), PWA, serta kesiapan infrastruktur rilis publik skala besar.
 
 ## Chat dengan AI sungguhan (Copilot SDK)
 

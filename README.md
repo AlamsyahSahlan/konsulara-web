@@ -12,7 +12,6 @@ Pemetaan dari Alodokter ke Konsulara dan rincian alurnya ada di [docs/alur-konsu
 | Chat dengan dokter | **Chat Agen** (CHIKA) untuk arahan awal, lalu **Ruang Chat** langsung dengan konsultan setelah sesi dikonfirmasi | `/chat`, `/konsultasi`, `/konsultasi/[id]` |
 | Cari dokter spesialis | **Cari Konsultan** menurut bidang, kota, tarif, ketersediaan, dan filter tatap muka; profil terverifikasi memuat ulasan | `/konsultan`, `/konsultan/[id]` |
 | Buat janji | **Janji Saya**: pilih slot, bayar invoice, unduh kuitansi PDF, konfirmasi penyelesaian sesi atau ajukan komplain perlindungan dana, beri ulasan | `/janji`, `/invoice/[id]` |
-| Langganan proteksi | **Konsulara Plus**: keanggotaan 30 hari tanpa perpanjangan otomatis dengan kuitansi PDF resmi | `/langganan` |
 | Penyakit A-Z | **Masalah Bisnis A-Z**: 24 masalah dengan ciri, penyebab, langkah awal, dan kapan perlu konsultan | `/masalah`, `/masalah/[slug]` |
 | Artikel kesehatan | **Artikel Bisnis** (22 artikel bawaan plus artikel yang ditulis admin) tanpa perlu daftar | `/artikel`, `/artikel/[slug]` |
 | Komunitas | **Komunitas Tanya-Jawab**: pebisnis bertanya, konsultan terverifikasi menjawab, konten dapat dilaporkan | `/komunitas`, `/komunitas/[id]` |

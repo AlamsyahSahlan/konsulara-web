@@ -9,7 +9,7 @@ import { conflict, invalid, PlatformError } from "@/server/platform/errors";
 import { hasDeliveryProvider, notify } from "@/server/platform/notify";
 import { deleteObject } from "@/server/platform/object-storage";
 import { checkPasswordPolicy, hashPassword, verifyAgainstDummy, verifyPassword } from "@/server/platform/password";
-import { cancelUnpaidInvoice, expireStale } from "@/server/platform/invoices";
+import { expireStale } from "@/server/platform/invoices";
 
 export const SESSION_COOKIE = "konsulara_session";
 export type Role = "pebisnis" | "konsultan" | "admin";
@@ -197,10 +197,6 @@ export async function deleteAccount(user: SessionUser, password: string): Promis
     db.prepare(`UPDATE consultant_settings SET pause_note='', intake_prompt='', legal_name='', identity_number_masked='',
       bank_name='', bank_account_number='', bank_account_holder='', updated_at=?
       WHERE consultant_id IN (SELECT id FROM consultants WHERE owner_user_id=?)`).run(nowIso(), user.id);
-    for (const sub of db.prepare("SELECT id FROM subscriptions WHERE user_id=? AND status='menunggu_pembayaran'").all(user.id) as { id: string }[]) {
-      cancelUnpaidInvoice(db, "subscription", sub.id);
-    }
-    db.prepare("UPDATE subscriptions SET status='dibatalkan', updated_at=? WHERE user_id=? AND status IN ('menunggu_pembayaran','aktif')").run(nowIso(), user.id);
     audit(user.id, "user.delete_account", user.id);
   });
   for (const key of keysToDelete) {

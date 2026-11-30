@@ -13,12 +13,11 @@ import { consultantName, consultantRecipients, openConversation } from "@/server
 import type { SessionUser } from "@/server/platform/auth";
 
 export type InvoiceStatus = "belum_dibayar" | "dibayar" | "kedaluwarsa" | "dikembalikan" | "dibatalkan";
-export type InvoiceKind = "booking" | "order" | "subscription";
+export type InvoiceKind = "booking" | "order";
 
 const REF_TABLE: Record<InvoiceKind, string> = {
   booking: "bookings",
   order: "orders",
-  subscription: "subscriptions",
 };
 
 type InvoiceRow = {
@@ -69,7 +68,7 @@ export function createInvoice(
   return toInvoiceView(row<InvoiceRow>(db.prepare("SELECT * FROM invoices WHERE id=?").get(id))!);
 }
 
-// Menandai pemesanan belum dibayar yang lewat batas sebagai kedaluwarsa, sesi berbayar yang diabaikan konsultan, dan langganan yang habis masa aktifnya.
+// Menandai pemesanan belum dibayar yang lewat batas sebagai kedaluwarsa dan permintaan sesi yang diabaikan konsultan.
 export function expireStale(now = new Date()): number {
   const stamp = now.toISOString();
   const stale = rows<{ id: string; kind: InvoiceKind; ref_id: string }>(getDb().prepare("SELECT id, kind, ref_id FROM invoices WHERE status='belum_dibayar' AND expires_at < ?").all(stamp));
@@ -79,14 +78,13 @@ export function expireStale(now = new Date()): number {
     const slotTime = parseSlot(item.date, item.time);
     return slotTime !== null && slotTime.getTime() <= now.getTime();
   });
-  const expiredSubs = rows<{ id: string }>(
-    getDb().prepare("SELECT id FROM subscriptions WHERE status='aktif' AND ends_at IS NOT NULL AND ends_at <= ?").all(stamp),
-  );
-  if (stale.length === 0 && ignoredBookings.length === 0 && expiredSubs.length === 0) return 0;
+  if (stale.length === 0 && ignoredBookings.length === 0) return 0;
   transaction((db) => {
     for (const item of stale) {
       db.prepare("UPDATE invoices SET status='kedaluwarsa' WHERE id=? AND status='belum_dibayar'").run(item.id);
-      db.prepare(`UPDATE ${REF_TABLE[item.kind]} SET status='kedaluwarsa', updated_at=? WHERE id=? AND status='menunggu_pembayaran'`).run(stamp, item.ref_id);
+      if (REF_TABLE[item.kind]) {
+        db.prepare(`UPDATE ${REF_TABLE[item.kind]} SET status='kedaluwarsa', updated_at=? WHERE id=? AND status='menunggu_pembayaran'`).run(stamp, item.ref_id);
+      }
     }
     for (const booking of ignoredBookings) {
       db.prepare("UPDATE bookings SET status='dibatalkan', updated_at=? WHERE id=? AND status='menunggu'").run(stamp, booking.id);
@@ -100,11 +98,8 @@ export function expireStale(now = new Date()): number {
       });
       audit(null, "booking.timeout_cancel", booking.id);
     }
-    for (const sub of expiredSubs) {
-      db.prepare("UPDATE subscriptions SET status='kedaluwarsa', updated_at=? WHERE id=? AND status='aktif'").run(stamp, sub.id);
-    }
   });
-  return stale.length + ignoredBookings.length + expiredSubs.length;
+  return stale.length + ignoredBookings.length;
 }
 
 export function refundInvoice(db: DatabaseSync, kind: InvoiceKind, refId: string, userId: string, note: string) {
@@ -170,33 +165,9 @@ export async function startPayment(user: SessionUser, id: string, method: Paymen
 
 type RefRow = { id: string; consultant_id: string; user_id: string; contact_name: string };
 
-function paySubscriptionInvoice(actorId: string | null, found: InvoiceRow, sourceLabel: string): InvoiceView {
-  const sub = row<{ id: string }>(getDb().prepare("SELECT id FROM subscriptions WHERE id=?").get(found.ref_id));
-  if (!sub) throw notFound("Langganan");
-  const now = new Date();
-  const startsAt = now.toISOString();
-  const endsAt = new Date(now.getTime() + 30 * 86400000).toISOString();
-  transaction((db) => {
-    db.prepare("UPDATE invoices SET status='dibayar', paid_at=? WHERE id=? AND status='belum_dibayar'").run(startsAt, found.id);
-    db.prepare("UPDATE subscriptions SET status='aktif', starts_at=?, ends_at=?, updated_at=? WHERE id=? AND status='menunggu_pembayaran'")
-      .run(startsAt, endsAt, startsAt, found.ref_id);
-    audit(actorId, "subscription.activated", found.ref_id, `konsulara_plus:${sourceLabel}`);
-  });
-  const suffix = sourceLabel === "simulasi" ? " (simulasi)" : "";
-  notify({
-    userId: found.user_id,
-    event: "subscription.active",
-    title: "Konsulara Plus aktif selama 30 hari",
-    body: `Invoice ${found.number} berhasil dibayar${suffix}. Keanggotaan Konsulara Plus aktif sekarang.`,
-    link: "/langganan",
-  });
-  return toInvoiceView(row<InvoiceRow>(getDb().prepare("SELECT * FROM invoices WHERE id=?").get(found.id))!);
-}
-
 export function markInvoicePaidInternal(found: InvoiceRow, actorId: string | null, sourceLabel: string): InvoiceView {
   if (found.status === "dibayar") return toInvoiceView(found);
   if (found.status !== "belum_dibayar") throw conflict("Invoice ini tidak dapat dibayar lagi.");
-  if (found.kind === "subscription") return paySubscriptionInvoice(actorId, found, sourceLabel);
   const table = REF_TABLE[found.kind];
   const ref = row<RefRow>(getDb().prepare(`SELECT id, consultant_id, user_id, contact_name FROM ${table} WHERE id=?`).get(found.ref_id));
   if (!ref) throw notFound("Pemesanan");

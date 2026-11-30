@@ -22,8 +22,6 @@ import { POST as midtransWebhook } from "@/app/api/webhooks/midtrans/route";
 import { POST as postDeliverable } from "@/app/api/orders/[id]/deliverables/route";
 import { GET as getDeliverable } from "@/app/api/orders/[id]/deliverables/[itemId]/route";
 import { GET as invoicePdf } from "@/app/api/invoices/[id]/pdf/route";
-import { GET as getSubscription, POST as createSubscription } from "@/app/api/subscriptions/route";
-import { DELETE as cancelSubscription } from "@/app/api/subscriptions/[id]/route";
 import { GET as adminBackup } from "@/app/api/admin/backup/route";
 import { GET as bookingsList, POST as bookingCreate } from "@/app/api/bookings/route";
 import { GET as bookingGet } from "@/app/api/bookings/[id]/route";
@@ -918,41 +916,35 @@ describe("perlindungan anti-konsultan palsu, escrow, dan pengaturan praktik kons
     expect(downloaded.headers.get("content-type")).toBe("application/pdf");
   });
 
-  it("menerbitkan kuitansi PDF, mengaktifkan Konsulara Plus, menampilkan pelaku audit, dan mengunduh backup SQLite admin", async () => {
+  it("menerbitkan kuitansi PDF, menampilkan pelaku audit, dan mengunduh backup SQLite admin", async () => {
     const admin = await adminClient();
-    const buyer = await signup("pebisnis", "Anggota Plus");
+    const buyer = await signup("pebisnis", "Pembeli PDF");
     const stranger = await signup("pebisnis", "Orang Asing");
 
-    // 1. Pengajuan langganan bisa dibatalkan sebelum dibayar, lalu diajukan kembali dan diaktifkan
-    const firstSub = await buyer.client.call(createSubscription, "POST", "/api/subscriptions", {});
-    expect(firstSub.status).toBe(201);
-    expect(firstSub.json.subscription.status).toBe("menunggu_pembayaran");
-    const cancelledSub = await buyer.client.call(cancelSubscription, "DELETE", `/api/subscriptions/${firstSub.json.subscription.id}`, undefined, { id: firstSub.json.subscription.id });
-    expect(cancelledSub.json.subscription.status).toBe("dibatalkan");
-
-    const sub = (await buyer.client.call(createSubscription, "POST", "/api/subscriptions", {})).json.subscription;
-    const subInvId = sub.invoice.id as string;
-    await buyer.client.call(invoicePay, "POST", `/api/invoices/${subInvId}/pay`, { method: "qris" }, { id: subInvId });
-    await buyer.client.call(invoiceSimulate, "POST", `/api/invoices/${subInvId}/simulate-paid`, {}, { id: subInvId });
-
-    const activeSub = (await buyer.client.call(getSubscription, "GET", "/api/subscriptions")).json.subscription;
-    expect(activeSub.status).toBe("aktif");
+    // 1. Buat pesanan jasa dan lunasi agar kuitansi PDF tersedia
+    const createdOrder = (await buyer.client.call(orderCreate, "POST", "/api/orders", {
+      serviceId: SERVICES[0].id,
+      contactName: "Pembeli PDF",
+      notes: "Mohon bantu susun laporan pembukuan usaha saya.",
+    })).json.order;
+    const invId = createdOrder.invoice.id as string;
+    await buyer.client.call(invoicePay, "POST", `/api/invoices/${invId}/pay`, { method: "qris" }, { id: invId });
+    await buyer.client.call(invoiceSimulate, "POST", `/api/invoices/${invId}/simulate-paid`, {}, { id: invId });
 
     // 2. Kuitansi PDF hanya boleh diunduh pemilik atau admin
-    expect((await stranger.client.call(invoicePdf, "GET", `/api/invoices/${subInvId}/pdf`, undefined, { id: subInvId })).status).toBe(403);
-    const pdfRes = await buyer.client.call(invoicePdf, "GET", `/api/invoices/${subInvId}/pdf`, undefined, { id: subInvId });
+    expect((await stranger.client.call(invoicePdf, "GET", `/api/invoices/${invId}/pdf`, undefined, { id: invId })).status).toBe(403);
+    const pdfRes = await buyer.client.call(invoicePdf, "GET", `/api/invoices/${invId}/pdf`, undefined, { id: invId });
     expect(pdfRes.status).toBe(200);
     expect(pdfRes.headers.get("content-type")).toBe("application/pdf");
     expect(String(pdfRes.json).slice(0, 5)).toBe("%PDF-");
 
-    // 3. Dashboard Admin: ringkasan langganan & escrow, pencarian audit dengan nama/email pelaku, dan backup SQLite
+    // 3. Dashboard Admin: ringkasan escrow, pencarian audit dengan nama/email pelaku, dan backup SQLite
     const ov = (await admin.call(adminOverview, "GET", "/api/admin/overview")).json.overview;
-    expect(ov.subscriptions.aktif).toBe(1);
     expect(ov.escrow).toMatchObject({ sengketa: 0 });
 
-    const auditFiltered = (await admin.call(adminAudit, "GET", "/api/admin/audit?q=Anggota+Plus")).json.audit;
+    const auditFiltered = (await admin.call(adminAudit, "GET", "/api/admin/audit?q=Pembeli+PDF")).json.audit;
     expect(auditFiltered.length).toBeGreaterThan(0);
-    expect(auditFiltered[0].actorName).toBe("Anggota Plus");
+    expect(auditFiltered[0].actorName).toBe("Pembeli PDF");
 
     expect((await buyer.client.call(adminBackup, "GET", "/api/admin/backup")).status).toBe(403);
     const backupRes = await admin.call(adminBackup, "GET", "/api/admin/backup");
@@ -963,9 +955,14 @@ describe("perlindungan anti-konsultan palsu, escrow, dan pengaturan praktik kons
   it("memverifikasi tanda tangan SHA-512 webhook Midtrans dan menolak notifikasi palsu", async () => {
     const { createHash } = await import("node:crypto");
     const buyer = await signup("pebisnis", "Pembeli Midtrans");
-    const sub = (await buyer.client.call(createSubscription, "POST", "/api/subscriptions", {})).json.subscription;
-    const invNumber = sub.invoice.number as string;
-    const amountStr = `${sub.invoice.amountIdr}.00`;
+    const createdOrder = (await buyer.client.call(orderCreate, "POST", "/api/orders", {
+      serviceId: SERVICES[0].id,
+      contactName: "Pembeli Midtrans",
+      notes: "Pesanan jasa untuk uji webhook Midtrans.",
+    })).json.order;
+    const invId = createdOrder.invoice.id as string;
+    const invNumber = createdOrder.invoice.number as string;
+    const amountStr = `${createdOrder.invoice.amountIdr}.00`;
 
     process.env.PAYMENT_MODE = "midtrans";
     process.env.MIDTRANS_SERVER_KEY = "SB-Mid-server-KunciRahasiaUji12345";
@@ -987,7 +984,7 @@ describe("perlindungan anti-konsultan palsu, escrow, dan pengaturan praktik kons
         order_id: invNumber, status_code: "200", gross_amount: amountStr, signature_key: goodHash, transaction_status: "settlement",
       });
       expect(settled.status).toBe(200);
-      expect((await buyer.client.call(getSubscription, "GET", "/api/subscriptions")).json.subscription.status).toBe("aktif");
+      expect((await buyer.client.call(invoiceGet, "GET", `/api/invoices/${invId}`, undefined, { id: invId })).json.invoice.status).toBe("dibayar");
     } finally {
       delete process.env.PAYMENT_MODE;
       delete process.env.MIDTRANS_SERVER_KEY;

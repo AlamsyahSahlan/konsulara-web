@@ -24,7 +24,6 @@ export const INFO_MENU = [
 export const MAIN_MENU = [
   { href: "/konsultan", label: "Cari Konsultan" },
   { href: "/chat", label: "Chat Konsultan" },
-  { href: "/langganan", label: "Langganan" },
   { href: "/office", label: "Kantor Virtual" },
 ] as const;
 

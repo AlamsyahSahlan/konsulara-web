@@ -388,11 +388,12 @@ describe("SEO", () => {
     expect(urls).toContain("http://localhost:3000/jasa/pendampingan-nib");
     expect(urls).toContain(`http://localhost:3000/komunitas/${SEED_QUESTIONS[0].id}`);
     expect(urls.some((url) => url.includes("localhost:3000/toko"))).toBe(false);
+    expect(urls.some((url) => url.includes("localhost:3000/langganan"))).toBe(false);
     for (const path of ["/janji", "/dashboard", "/analyses", "/api", "/office", "/portal-konsultan", "/admin", "/akun", "/invoice", "/konsultasi", "/notifikasi", "/masuk"]) {
       expect(urls.some((url) => url.includes(`localhost:3000${path}`))).toBe(false);
     }
-    // 12 halaman tetap + 10 konsultan + 24 masalah + 22 artikel + 13 pertanyaan + 12 jasa
-    expect(urls).toHaveLength(12 + 10 + 24 + 22 + 13 + 12);
+    // 11 halaman tetap + 10 konsultan + 24 masalah + 22 artikel + 13 pertanyaan + 12 jasa
+    expect(urls).toHaveLength(11 + 10 + 24 + 22 + 13 + 12);
   });
 
   it("robots mengizinkan situs publik, melarang API, Kantor Virtual, dan halaman akun, dan menunjuk sitemap", () => {

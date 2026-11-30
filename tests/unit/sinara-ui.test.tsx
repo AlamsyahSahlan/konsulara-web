@@ -70,7 +70,7 @@ describe("PublicShell", () => {
     route.pathname = "/konsultan/rina-kusuma";
     render(<PublicShell><p>Isi halaman</p></PublicShell>);
     const nav = within(screen.getByRole("navigation", { name: "Navigasi utama" }));
-    expect(nav.getAllByRole("link").map((link) => link.textContent)).toEqual(["Cari Konsultan", "Chat Konsultan", "Langganan", "Kantor Virtual"]);
+    expect(nav.getAllByRole("link").map((link) => link.textContent)).toEqual(["Cari Konsultan", "Chat Konsultan", "Kantor Virtual"]);
     expect(nav.getByRole("link", { name: "Cari Konsultan" }).getAttribute("aria-current")).toBe("page");
     expect(nav.getByRole("link", { name: "Chat Konsultan" }).getAttribute("aria-current")).toBeNull();
     expect(screen.getByText("Isi halaman")).toBeTruthy();

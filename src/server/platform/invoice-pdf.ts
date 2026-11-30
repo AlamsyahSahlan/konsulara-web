@@ -40,7 +40,6 @@ function formatDateId(iso: string | null): string {
 const KIND_LABEL: Record<InvoiceView["kind"], string> = {
   booking: "Sesi Konsultasi Bisnis",
   order: "Pesanan Jasa Konsultan",
-  subscription: "Langganan Konsulara Plus (30 Hari)",
 };
 
 export async function buildInvoicePdf(input: {

@@ -38,9 +38,6 @@ export function overview() {
       siapCairIdr: count("SELECT COALESCE(SUM(amount_idr),0) n FROM escrow_holds WHERE status='siap_cair'"),
       pencairanMenunggu: count("SELECT COUNT(*) n FROM consultant_payouts WHERE status='diproses'"),
     },
-    subscriptions: {
-      aktif: count("SELECT COUNT(*) n FROM subscriptions WHERE status='aktif'"),
-    },
     storage: getStorageStatus(),
     openReports: count("SELECT COUNT(*) n FROM reports WHERE status='open'"),
     questions: count("SELECT COUNT(*) n FROM questions WHERE hidden=0"),
