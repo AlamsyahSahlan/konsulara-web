@@ -188,7 +188,6 @@ export async function deleteAccount(user: SessionUser, password: string): Promis
     db.prepare("DELETE FROM notifications WHERE user_id=?").run(user.id);
     db.prepare("UPDATE bookings SET contact_name='Pengguna terhapus', topic='(dihapus oleh pengguna)' WHERE user_id=?").run(user.id);
     db.prepare("UPDATE orders SET contact_name='Pengguna terhapus', notes='(dihapus oleh pengguna)' WHERE user_id=?").run(user.id);
-    db.prepare("UPDATE questions SET asked_by='Pengguna terhapus', body='(dihapus oleh pengguna)', hidden=1 WHERE user_id=?").run(user.id);
     db.prepare("UPDATE messages SET text='(dihapus oleh pengguna)' WHERE sender_user_id=?").run(user.id);
     db.prepare(`UPDATE consultants SET archived_at=COALESCE(archived_at,?), archive_reason='Pemilik menutup akun',
       name='Konsultan terhapus', bio='Profil ditutup oleh pemilik', credentials_note='', profile_url=NULL, photo=NULL, photo_mime=NULL, photo_storage_key=NULL, updated_at=?

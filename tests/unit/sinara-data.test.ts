@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { ARTICLES, findArticle } from "@/features/sinara/articles";
 import { CATEGORIES, QUICK_COMPLAINTS, findCategory } from "@/features/sinara/categories";
 import { CONSULTANTS, consultantsByCategory, findConsultant, formatRupiah, initials } from "@/features/sinara/consultants";
 import { filterConsultants } from "@/features/sinara/consultant-filter";
@@ -37,17 +36,6 @@ describe("data Konsulara", () => {
     }
     expect(findConsultant("rina-kusuma")?.name).toContain("Rina");
     expect(findConsultant("tidak-ada")).toBeUndefined();
-  });
-
-  it("artikel unik, mengacu bidang yang ada, dan memiliki isi", () => {
-    expect(new Set(ARTICLES.map((item) => item.slug)).size).toBe(ARTICLES.length);
-    for (const article of ARTICLES) {
-      expect(findCategory(article.category)).toBeDefined();
-      expect(article.sections.length).toBeGreaterThan(0);
-      expect(article.published).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    }
-    expect(findArticle(ARTICLES[0].slug)).toBe(ARTICLES[0]);
-    expect(findArticle("tidak-ada")).toBeUndefined();
   });
 
   it("format rupiah dan inisial", () => {

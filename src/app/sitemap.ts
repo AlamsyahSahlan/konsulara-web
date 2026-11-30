@@ -1,8 +1,6 @@
 import type { MetadataRoute } from "next";
 import { connection } from "next/server";
 
-import { ARTICLES } from "@/features/sinara/articles";
-import { SEED_QUESTIONS } from "@/features/sinara/community";
 import { listPublicConsultants } from "@/server/platform/consultants";
 import { ensurePlatformReady, flushPlatformWrites } from "@/server/platform/db";
 import { PROBLEMS } from "@/features/sinara/problems";
@@ -15,8 +13,6 @@ const STATIC_ROUTES: readonly { path: string; priority: number }[] = [
   { path: "/chat", priority: 0.8 },
   { path: "/konsultan", priority: 0.9 },
   { path: "/masalah", priority: 0.9 },
-  { path: "/artikel", priority: 0.8 },
-  { path: "/komunitas", priority: 0.7 },
   { path: "/jasa", priority: 0.7 },
   { path: "/tentang", priority: 0.4 },
   { path: "/privasi", priority: 0.3 },
@@ -30,8 +26,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const dynamic: MetadataRoute.Sitemap = [
     ...listPublicConsultants().map((item) => ({ url: absoluteUrl(`/konsultan/${item.id}`), priority: 0.6 })),
     ...PROBLEMS.map((item) => ({ url: absoluteUrl(`/masalah/${item.slug}`), priority: 0.7 })),
-    ...ARTICLES.map((item) => ({ url: absoluteUrl(`/artikel/${item.slug}`), lastModified: item.published, priority: 0.7 })),
-    ...SEED_QUESTIONS.map((item) => ({ url: absoluteUrl(`/komunitas/${item.id}`), lastModified: item.createdAt, priority: 0.4 })),
     ...listServices().map((item) => ({ url: absoluteUrl(`/jasa/${item.id}`), priority: 0.5 })),
   ];
   await flushPlatformWrites();

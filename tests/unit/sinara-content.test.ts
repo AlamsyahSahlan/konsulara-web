@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { ARTICLES } from "@/features/sinara/articles";
-import { MORE_ARTICLES } from "@/features/sinara/articles-more";
 import { CATEGORIES, QUICK_COMPLAINTS, findCategory } from "@/features/sinara/categories";
 import {
   ALPHABET, PROBLEMS, availableLetters, findProblem, groupByLetter, problemLetter, relatedProblems, searchProblems,
@@ -78,45 +76,5 @@ describe("Masalah Bisnis A-Z", () => {
     expect(related.length).toBeLessThanOrEqual(4);
     expect(related.some((item) => item.slug === problem.slug)).toBe(false);
     expect(related.every((item) => item.category === problem.category || problem.alsoCategories?.includes(item.category))).toBe(true);
-  });
-});
-
-describe("artikel tambahan", () => {
-  it("14 artikel baru, dua per bidang, slug unik terhadap artikel lama", () => {
-    expect(MORE_ARTICLES).toHaveLength(14);
-    expect(ARTICLES).toHaveLength(22);
-    expect(new Set(ARTICLES.map((item) => item.slug)).size).toBe(22);
-    for (const category of CATEGORIES) {
-      expect(MORE_ARTICLES.filter((item) => item.category === category.id)).toHaveLength(2);
-      expect(ARTICLES.filter((item) => item.category === category.id).length).toBeGreaterThanOrEqual(3);
-    }
-  });
-
-  it("setiap artikel memenuhi batas panjang dan format", () => {
-    for (const article of ARTICLES) {
-      expect(article.slug.length).toBeLessThanOrEqual(60);
-      expect(article.slug).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
-      expect(article.title.length).toBeGreaterThanOrEqual(30);
-      expect(article.excerpt.length).toBeGreaterThanOrEqual(60);
-      expect(article.readMinutes).toBeGreaterThanOrEqual(3);
-      expect(article.readMinutes).toBeLessThanOrEqual(6);
-      expect(article.published).toMatch(/^2026-\d{2}-\d{2}$/);
-      expect(article.sections.length, article.slug).toBeGreaterThanOrEqual(2);
-      expect(article.sections.length, article.slug).toBeLessThanOrEqual(4);
-      for (const section of article.sections) expect(section.paragraphs.length + (section.bullets?.length ?? 0)).toBeGreaterThan(0);
-    }
-  });
-
-  it("artikel baru tidak memuat klaim yang tidak boleh dibuat", () => {
-    const text = JSON.stringify(MORE_ARTICLES);
-    expect(text).not.toMatch(/menurut (penelitian|survei|studi)/i);
-    expect(text).not.toMatch(/\bpasal\b/i);
-    expect(text).not.toMatch(/dijamin|pasti untung|pasti laris/i);
-    expect(text).not.toMatch(/\b\d{1,3} ?(%|persen)/i);
-  });
-
-  it("diurutkan dari yang terbaru", () => {
-    const dates = ARTICLES.map((item) => item.published);
-    expect(dates).toEqual([...dates].sort((a, b) => b.localeCompare(a)));
   });
 });

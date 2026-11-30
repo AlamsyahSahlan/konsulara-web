@@ -36,19 +36,12 @@ import { GET as messagesGet, POST as messagePost } from "@/app/api/conversations
 import { GET as notificationsGet, POST as notificationsPost } from "@/app/api/notifications/route";
 import { GET as ordersList, POST as orderCreate } from "@/app/api/orders/route";
 import { POST as orderAction } from "@/app/api/orders/[id]/action/route";
-import { GET as questionsGet, POST as questionPost } from "@/app/api/community/questions/route";
-import { POST as answerPost } from "@/app/api/community/questions/[id]/answers/route";
-import { GET as pendingGet } from "@/app/api/community/pending/route";
 import { POST as reportPost } from "@/app/api/reports/route";
-import { GET as articlesPublic } from "@/app/api/articles/route";
-import { GET as articlePublic } from "@/app/api/articles/[slug]/route";
 import { GET as adminOverview } from "@/app/api/admin/overview/route";
 import { GET as adminConsultants } from "@/app/api/admin/consultants/route";
 import { DELETE as adminDeleteConsultant, POST as adminDecideConsultant } from "@/app/api/admin/consultants/[id]/route";
 import { GET as adminReports } from "@/app/api/admin/reports/route";
 import { POST as adminDecideReport } from "@/app/api/admin/reports/[id]/route";
-import { GET as adminArticles, POST as adminArticleCreate } from "@/app/api/admin/articles/route";
-import { DELETE as adminArticleDelete, PUT as adminArticleUpdate } from "@/app/api/admin/articles/[id]/route";
 import { GET as adminUsers } from "@/app/api/admin/users/route";
 import { POST as adminUserStatus } from "@/app/api/admin/users/[id]/route";
 import { GET as adminAudit } from "@/app/api/admin/audit/route";
@@ -56,7 +49,6 @@ import { GET as adminOutbox } from "@/app/api/admin/outbox/route";
 import { CATEGORIES } from "@/features/sinara/categories";
 import { CONSULTANTS } from "@/features/sinara/consultants";
 import { SERVICES } from "@/features/sinara/services";
-import { SEED_QUESTIONS } from "@/features/sinara/community";
 import { upcomingSlots } from "@/features/sinara/booking";
 import { createBooking } from "@/server/platform/bookings";
 import { expireStale } from "@/server/platform/invoices";
@@ -476,51 +468,14 @@ describe("notifikasi", () => {
   });
 });
 
-describe("komunitas tanya-jawab", () => {
-  it("pebisnis bertanya, konsultan terverifikasi sebidang menjawab, bidang lain ditolak", async () => {
-    const admin = await adminClient();
-    const consultant = await verifiedConsultant(admin);
-    const buyer = await signup("pebisnis");
-    const question = { title: "Bagaimana menentukan harga jual produk?", body: "Saya baru mulai usaha makanan dan bingung menghitung harga jual yang sehat.", category: CATEGORY, askedBy: "Budi" };
-    expect((await new TestClient().call(questionPost, "POST", "/api/community/questions", question)).status).toBe(401);
-    expect((await buyer.client.call(questionPost, "POST", "/api/community/questions", { ...question, title: "pendek" })).status).toBe(422);
-    const created = await buyer.client.call(questionPost, "POST", "/api/community/questions", question);
-    expect(created.status).toBe(201);
-    const id = created.json.question.id as string;
-
-    expect((await consultant.client.call(pendingGet, "GET", "/api/community/pending")).json.pending.some((item: { id: string }) => item.id === id)).toBe(true);
-    expect((await buyer.client.call(answerPost, "POST", `/api/community/questions/${id}/answers`, { text: "Saya mencoba menjawab sendiri pertanyaan ini." }, { id })).status).toBe(403);
-    expect((await consultant.client.call(answerPost, "POST", `/api/community/questions/${id}/answers`, { text: "pendek" }, { id })).status).toBe(422);
-    const answered = await consultant.client.call(answerPost, "POST", `/api/community/questions/${id}/answers`, { text: "Mulailah dari menghitung biaya bahan, tenaga, dan biaya tetap per porsi." }, { id });
-    expect(answered.status).toBe(201);
-    expect(answered.json.answer.consultantReal).toBe(true);
-    expect((await buyer.client.call(notificationsGet, "GET", "/api/notifications")).json.notifications.some((item: { event: string }) => item.event === "question.answered")).toBe(true);
-
-    const listed = (await new TestClient().call(questionsGet, "GET", "/api/community/questions")).json.questions;
-    expect(listed[0].answers).toHaveLength(1);
-    expect(listed[0].mine).toBe(false);
-
-    const otherQuestion = await buyer.client.call(questionPost, "POST", "/api/community/questions", { ...question, category: OTHER_CATEGORY, title: "Pertanyaan di bidang lain sekali" });
-    const otherId = otherQuestion.json.question.id as string;
-    expect((await consultant.client.call(answerPost, "POST", `/api/community/questions/${otherId}/answers`, { text: "Mulailah dari menghitung biaya bahan, tenaga, dan biaya tetap per porsi." }, { id: otherId })).status).toBe(403);
-
-    const seed = SEED_QUESTIONS.find((item) => item.category === CATEGORY)!;
-    expect((await consultant.client.call(answerPost, "POST", `/api/community/questions/${seed.id}/answers`, { text: "Mulailah dari menghitung biaya bahan, tenaga, dan biaya tetap per porsi." }, { id: seed.id })).status).toBe(201);
-    expect((await new TestClient().call(questionsGet, "GET", "/api/community/questions")).json.seedAnswers[seed.id]).toHaveLength(1);
-    expect((await admin.call(answerPost, "POST", `/api/community/questions/${id}/answers`, { text: "Operator mencoba menjawab tanpa profil contoh." }, { id })).status).toBe(422);
-  });
-});
-
 describe("laporan penyalahgunaan dan moderasi", () => {
-  it("laporan ditinjau admin: konten disembunyikan dan pelaku dapat dinonaktifkan", async () => {
+  it("laporan profil konsultan ditinjau admin: profil ditangguhkan dan akun dapat dinonaktifkan lalu diaktifkan lagi", async () => {
     const admin = await adminClient();
     const reporter = await signup("pebisnis", "Pelapor");
-    const poster = await signup("pebisnis", "Pengunggah");
-    const question = await poster.client.call(questionPost, "POST", "/api/community/questions", { title: "Jual obat murah hubungi saya", body: "Hubungi nomor ini untuk penawaran yang sangat murah sekali.", category: CATEGORY, askedBy: "Spam" });
-    const id = question.json.question.id as string;
+    const suspect = await verifiedConsultant(admin, "Konsultan Pelanggar");
 
-    const report = { targetType: "question", targetId: id, reason: "Berisi iklan yang tidak relevan." };
-    expect((await poster.client.call(reportPost, "POST", "/api/reports", report)).status).toBe(422);
+    const report = { targetType: "consultant", targetId: suspect.consultantId, reason: "Menawarkan jasa tidak sesuai dan menyesatkan." };
+    expect((await suspect.client.call(reportPost, "POST", "/api/reports", report)).status).toBe(422);
     expect((await reporter.client.call(reportPost, "POST", "/api/reports", { ...report, targetId: "tidak-ada" })).status).toBe(404);
     expect((await reporter.client.call(reportPost, "POST", "/api/reports", { ...report, reason: "iklan" })).status).toBe(422);
     expect((await reporter.client.call(reportPost, "POST", "/api/reports", report)).status).toBe(201);
@@ -529,21 +484,20 @@ describe("laporan penyalahgunaan dan moderasi", () => {
 
     const open = (await admin.call(adminReports, "GET", "/api/admin/reports?status=open")).json.reports;
     expect(open).toHaveLength(1);
-    expect(open[0].excerpt).toContain("Jual obat");
+    expect(open[0].excerpt).toContain("Konsultan Pelanggar");
     expect((await reporter.client.call(adminReports, "GET", "/api/admin/reports")).status).toBe(403);
     expect((await reporter.client.call(adminDecideReport, "POST", `/api/admin/reports/${open[0].id}`, { action: "hide" }, { id: open[0].id })).status).toBe(403);
-    const decided = await admin.call(adminDecideReport, "POST", `/api/admin/reports/${open[0].id}`, { action: "hide_and_suspend", note: "Konten spam berulang melanggar aturan." }, { id: open[0].id });
+    const decided = await admin.call(adminDecideReport, "POST", `/api/admin/reports/${open[0].id}`, { action: "hide_and_suspend", note: "Pelanggaran berulang merugikan pelanggan." }, { id: open[0].id });
     expect(decided.json.report.status).toBe("resolved");
     expect((await admin.call(adminDecideReport, "POST", `/api/admin/reports/${open[0].id}`, { action: "dismiss", note: "Laporan telah selesai diperiksa." }, { id: open[0].id })).status).toBe(409);
 
-    expect((await new TestClient().call(questionsGet, "GET", "/api/community/questions")).json.questions).toHaveLength(0);
-    expect((await poster.client.call(bookingsList, "GET", "/api/bookings")).status).toBe(401);
-    const relogin = await new TestClient().call(login, "POST", "/api/auth/login", { email: poster.email, password: PASSWORD });
+    expect((await suspect.client.call(bookingsList, "GET", "/api/bookings")).status).toBe(401);
+    const relogin = await new TestClient().call(login, "POST", "/api/auth/login", { email: suspect.email, password: PASSWORD });
     expect(relogin.status).toBe(403);
-    const users = (await admin.call(adminUsers, "GET", `/api/admin/users?q=${encodeURIComponent(poster.email)}`)).json.users;
+    const users = (await admin.call(adminUsers, "GET", `/api/admin/users?q=${encodeURIComponent(suspect.email)}`)).json.users;
     expect(users[0].status).toBe("suspended");
-    expect((await admin.call(adminUserStatus, "POST", `/api/admin/users/${poster.id}`, { status: "active", reason: "Pengguna sudah memperbaiki pelanggarannya." }, { id: poster.id })).json.user.status).toBe("active");
-    expect((await new TestClient().call(login, "POST", "/api/auth/login", { email: poster.email, password: PASSWORD })).status).toBe(200);
+    expect((await admin.call(adminUserStatus, "POST", `/api/admin/users/${suspect.id}`, { status: "active", reason: "Pengguna sudah memperbaiki pelanggarannya." }, { id: suspect.id })).json.user.status).toBe("active");
+    expect((await new TestClient().call(login, "POST", "/api/auth/login", { email: suspect.email, password: PASSWORD })).status).toBe(200);
     expect((await admin.call(adminAudit, "GET", "/api/admin/audit")).json.audit.some((item: { action: string }) => item.action === "report.hide_and_suspend")).toBe(true);
   });
 
@@ -567,41 +521,6 @@ describe("laporan penyalahgunaan dan moderasi", () => {
     await admin.call(adminDecideReport, "POST", `/api/admin/reports/${open[0].id}`, { action: "hide", note: "Pesan meminta pembayaran di luar platform." }, { id: open[0].id });
     const messages = (await buyer.client.call(messagesGet, "GET", `/api/conversations/${conversationId}/messages`, undefined, { id: conversationId })).json.messages;
     expect(messages[0].text).toMatch(/disembunyikan/i);
-  });
-});
-
-describe("artikel admin", () => {
-  it("draf tidak tampil publik, terbit setelah dipublikasikan, dan hanya admin yang boleh mengelola", async () => {
-    const admin = await adminClient();
-    const user = await signup("pebisnis");
-    const body = "## Mulai dari data\n\nCatat setiap pemasukan dan pengeluaran harian agar kondisi usaha terlihat jelas dan mudah dibandingkan.\n\n- Catat harian\n- Rekap mingguan\n\nSimpan bukti transaksi di satu tempat.";
-    const draft = { title: "Cara mencatat keuangan harian usaha", excerpt: "Panduan singkat mencatat uang masuk dan keluar tanpa aplikasi rumit.", category: "Keuangan", body, published: false };
-    expect((await user.client.call(adminArticleCreate, "POST", "/api/admin/articles", draft)).status).toBe(403);
-    expect((await admin.call(adminArticleCreate, "POST", "/api/admin/articles", { ...draft, body: "terlalu pendek" })).status).toBe(422);
-    const created = await admin.call(adminArticleCreate, "POST", "/api/admin/articles", draft);
-    expect(created.status).toBe(201);
-    const { id, slug } = created.json.article as { id: string; slug: string };
-    expect(slug).toBe("cara-mencatat-keuangan-harian-usaha");
-    const anon = new TestClient();
-    expect((await anon.call(articlesPublic, "GET", "/api/articles")).json.articles).toHaveLength(0);
-    expect((await anon.call(articlePublic, "GET", `/api/articles/${slug}`, undefined, { slug })).status).toBe(404);
-
-    const published = await admin.call(adminArticleUpdate, "PUT", `/api/admin/articles/${id}`, { ...draft, title: "Judul baru yang lebih menarik", published: true }, { id });
-    expect(published.json.article.slug).toBe(slug === "cara-mencatat-keuangan-harian-usaha" ? published.json.article.slug : slug);
-    const shown = await anon.call(articlePublic, "GET", `/api/articles/${published.json.article.slug}`, undefined, { slug: published.json.article.slug });
-    expect(shown.status).toBe(200);
-    expect(shown.json.article.sections[0]).toMatchObject({ heading: "Mulai dari data" });
-    expect(shown.json.article.sections[0].bullets).toEqual(["Catat harian", "Rekap mingguan"]);
-    expect(shown.json.article.body).toBeUndefined();
-
-    const second = await admin.call(adminArticleCreate, "POST", "/api/admin/articles", { ...draft, published: true });
-    expect(second.json.article.slug).not.toBe(published.json.article.slug);
-    expect((await admin.call(adminArticles, "GET", "/api/admin/articles")).json.articles).toHaveLength(2);
-    const deletion = { reason: "Draf uji tidak diperlukan lagi.", confirmationName: "Judul baru yang lebih menarik" };
-    expect((await admin.call(adminArticleDelete, "DELETE", `/api/admin/articles/${id}`, deletion, { id })).status).toBe(409);
-    await admin.call(adminArticleUpdate, "PUT", `/api/admin/articles/${id}`, { ...draft, title: deletion.confirmationName, published: false }, { id });
-    expect((await admin.call(adminArticleDelete, "DELETE", `/api/admin/articles/${id}`, deletion, { id })).status).toBe(200);
-    expect((await admin.call(adminArticleDelete, "DELETE", `/api/admin/articles/${id}`, deletion, { id })).status).toBe(404);
   });
 });
 

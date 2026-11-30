@@ -4,7 +4,6 @@ import Link from "next/link";
 
 import { buttonVariants } from "@/components/ui/button";
 import { Tabs } from "@/components/ui/tabs";
-import { ArticlesPanel } from "@/features/admin/articles-panel";
 import { AuditPanel, OutboxPanel, OverviewPanel, ReportsPanel, UsersPanel } from "@/features/admin/admin-panels";
 import { ConsultantsPanel } from "@/features/admin/consultants-panel";
 import { PayoutsPanel } from "@/features/admin/payouts-panel";
@@ -26,7 +25,6 @@ export function AdminDashboard() {
           { id: "transaksi", label: "Sesi dan jasa", content: <TransactionsPanel /> },
           { id: "pencairan", label: "Pencairan dana", content: <PayoutsPanel /> },
           { id: "laporan", label: "Laporan", content: <ReportsPanel /> },
-          { id: "artikel", label: "Artikel", content: <ArticlesPanel /> },
           { id: "pengguna", label: "Pengguna", content: <UsersPanel /> },
           { id: "antrean", label: "Antrean pesan", content: <OutboxPanel /> },
           { id: "audit", label: "Catatan audit", content: <AuditPanel /> },

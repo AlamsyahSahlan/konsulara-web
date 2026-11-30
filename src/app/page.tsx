@@ -7,15 +7,12 @@ import { JsonLd } from "@/components/json-ld";
 import { BRAND_NAME } from "@/components/brand";
 import { buttonVariants } from "@/components/ui/button";
 import { AGENTS } from "@/features/agents/definitions";
-import { ARTICLES, formatPublished } from "@/features/sinara/articles";
-import { CATEGORIES, QUICK_COMPLAINTS } from "@/features/sinara/categories";
-import { SEED_QUESTIONS } from "@/features/sinara/community";
+import { CATEGORIES, QUICK_COMPLAINTS, findCategory } from "@/features/sinara/categories";
 import { PublicConsultantList } from "@/features/sinara/public-consultants";
 import { HomeHero, HomeServices } from "@/features/sinara/home-hero";
 import { ContentStats, Faq } from "@/features/sinara/home-sections";
 import { PROBLEMS } from "@/features/sinara/problems";
 import { FeaturedServices } from "@/features/sinara/service-catalog";
-import { findCategory } from "@/features/sinara/categories";
 import { SITE_NAME, absoluteUrl } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -31,15 +28,8 @@ const STEPS = [
 
 const POPULAR_PROBLEMS = ["omzet-turun", "arus-kas-seret", "stok-menumpuk-atau-sering-kosong", "belum-punya-izin-usaha", "karyawan-sering-keluar", "harga-jual-bingung"];
 
-const THUMB_GRADIENTS = [
-  "from-[#12325a] to-[#3b6eb8]", "from-[#b5841f] to-[#e9c36e]", "from-[#0f6b63] to-[#4fb3a6]", "from-[#3a3a7a] to-[#7a7ad0]",
-  "from-[#8f2a4d] to-[#d77a9a]", "from-[#176a40] to-[#5fc58a]", "from-[#0b2342] to-[#4a6fb5]",
-] as const;
-
 export default function HomePage() {
-  const latestArticles = ARTICLES.slice(0, 4);
   const problems = POPULAR_PROBLEMS.map((slug) => PROBLEMS.find((item) => item.slug === slug)).filter((item) => item !== undefined);
-  const questions = SEED_QUESTIONS.slice(0, 3);
 
   return (
     <>
@@ -55,36 +45,6 @@ export default function HomePage() {
 
       <div className="mx-auto max-w-7xl space-y-20 px-4 pb-20 sm:px-6 min-[1280px]:px-10">
       <HomeServices />
-
-      <section aria-labelledby="artikel-terkini" className="space-y-6">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <h2 id="artikel-terkini" className="text-2xl font-bold sm:text-3xl">Artikel Bisnis Terkini untuk Anda</h2>
-          <Link href="/artikel" className={buttonVariants({ variant: "ghost", size: "sm" })}>Lihat semua artikel</Link>
-        </div>
-        <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {latestArticles.map((article, index) => {
-            const category = findCategory(article.category);
-            const Icon = category?.icon;
-            return (
-              <li key={article.slug} className="flex">
-                <article className="flex w-full flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-sm transition-shadow hover:shadow-md">
-                  <Link href={`/artikel/${article.slug}`} aria-hidden tabIndex={-1} className={`flex h-36 items-center justify-center bg-gradient-to-br ${THUMB_GRADIENTS[index % THUMB_GRADIENTS.length]}`}>
-                    {Icon ? <Icon className="size-14 text-white/90" strokeWidth={1.6} /> : null}
-                  </Link>
-                  <div className="flex flex-1 flex-col gap-2 p-4">
-                    <p className="text-xs font-bold uppercase tracking-wide text-brand-strong">{category?.name}</p>
-                    <h3 className="text-base font-bold leading-snug">
-                      <Link href={`/artikel/${article.slug}`} className="underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">{article.title}</Link>
-                    </h3>
-                    <p className="line-clamp-3 text-sm leading-relaxed text-muted">{article.excerpt}</p>
-                    <p className="mt-auto pt-2 text-xs text-muted">{article.readMinutes} menit baca · {formatPublished(article.published)}</p>
-                  </div>
-                </article>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
 
       <ContentStats />
 
@@ -170,32 +130,13 @@ export default function HomePage() {
         <p className="text-xs text-muted">Profil bertanda &quot;Profil contoh&quot; adalah data fiktif untuk mencoba alur. Konsultan sungguhan yang terverifikasi muncul di <Link href="/konsultan" className="underline underline-offset-4">Cari Konsultan</Link>.</p>
       </section>
 
-      <div className="grid gap-10 lg:grid-cols-2">
-        <section aria-labelledby="jasa-populer" className="space-y-4">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <h2 id="jasa-populer" className="font-serif text-2xl font-bold">Jasa siap pesan</h2>
-            <Link href="/jasa" className={buttonVariants({ variant: "ghost", size: "sm" })}>Semua jasa</Link>
-          </div>
-          <FeaturedServices />
-        </section>
-        <section aria-labelledby="komunitas-terbaru" className="space-y-4">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <h2 id="komunitas-terbaru" className="font-serif text-2xl font-bold">Dari komunitas</h2>
-            <Link href="/komunitas" className={buttonVariants({ variant: "ghost", size: "sm" })}>Semua pertanyaan</Link>
-          </div>
-          <ul className="space-y-3">
-            {questions.map((question) => (
-              <li key={question.id}>
-                <Link href={`/komunitas/${question.id}`} className="block rounded-xl border border-border bg-surface p-4 transition-colors hover:border-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
-                  <span className="block text-xs font-medium text-brand-strong">{findCategory(question.category)?.name}</span>
-                  <span className="mt-1 block font-semibold leading-snug">{question.title}</span>
-                  <span className="mt-1 block text-xs text-muted">{question.answers.length} jawaban konsultan · contoh</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      </div>
+      <section aria-labelledby="jasa-populer" className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <h2 id="jasa-populer" className="font-serif text-2xl font-bold sm:text-3xl">Jasa siap pesan</h2>
+          <Link href="/jasa" className={buttonVariants({ variant: "ghost", size: "sm" })}>Semua jasa</Link>
+        </div>
+        <FeaturedServices />
+      </section>
 
       <section aria-labelledby="tim-agen" className="space-y-5">
         <div className="max-w-2xl space-y-2">
@@ -220,7 +161,7 @@ export default function HomePage() {
           <div className="space-y-5">
             <p className="text-sm font-bold uppercase tracking-[0.2em] text-[#e9c36e]">Untuk konsultan</p>
             <h2 id="untuk-konsultan" className="font-serif text-3xl font-bold sm:text-4xl">Kamu konsultan bisnis? Bergabunglah dan jangkau lebih banyak pemilik usaha.</h2>
-            <p className="max-w-xl text-sm leading-relaxed text-white/85 sm:text-base">Terima kasus yang sudah diringkas oleh agen, jawab pertanyaan komunitas, kelola pesanan jasa, dan minta Agen Promosi menyusun materi promosi jasamu.</p>
+            <p className="max-w-xl text-sm leading-relaxed text-white/85 sm:text-base">Terima kasus yang sudah diringkas oleh agen, kelola sesi konsultasi dan pesanan jasa, lalu minta Agen Promosi menyusun materi promosi jasamu.</p>
             <Link href="/portal-konsultan" className="inline-flex h-12 items-center gap-2 rounded-xl bg-accent px-6 text-sm font-bold text-accent-foreground hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"><CalendarCheck aria-hidden className="size-4" /> Buka Portal Konsultan</Link>
           </div>
           <div aria-hidden className="hidden justify-end lg:flex">

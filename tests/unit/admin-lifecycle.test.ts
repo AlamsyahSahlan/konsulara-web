@@ -34,12 +34,10 @@ import { POST as simulatePaid } from "@/app/api/invoices/[id]/simulate-paid/rout
 import { GET as messages, POST as sendMessage } from "@/app/api/conversations/[id]/messages/route";
 import { GET as myOrders, POST as createOrder } from "@/app/api/orders/route";
 import { POST as orderAction } from "@/app/api/orders/[id]/action/route";
-import { POST as answerQuestion } from "@/app/api/community/questions/[id]/answers/route";
 import { POST as createReport } from "@/app/api/reports/route";
 import sitemap from "@/app/sitemap";
 import { upcomingSlots } from "@/features/sinara/booking";
 import { CONSULTANTS, type Consultant } from "@/features/sinara/consultants";
-import { SEED_QUESTIONS } from "@/features/sinara/community";
 import { SERVICES, type ServiceItem } from "@/features/sinara/services";
 import { searchSite } from "@/features/sinara/site-search";
 import type { SessionUser } from "@/server/platform/auth";
@@ -138,8 +136,6 @@ describe("arsip konsultan dan pelestarian riwayat", () => {
     const confirmed = await owner.client.call<{ booking: BookingView }>(getBooking, "GET", `/api/bookings/${booking.id}`, undefined, { id: booking.id });
     const conversationId = confirmed.json.booking.conversationId!;
     expect((await owner.client.call(sendMessage, "POST", `/api/conversations/${conversationId}/messages`, { text: "Catatan arus kas sudah kami tinjau." }, { id: conversationId })).status).toBe(201);
-    const question = SEED_QUESTIONS.find((item) => item.category === "keuangan")!;
-    expect((await owner.client.call(answerQuestion, "POST", `/api/community/questions/${question.id}/answers`, { text: "Pisahkan uang usaha dan catat pemasukan serta pengeluaran setiap hari." }, { id: question.id })).status).toBe(201);
 
     expect((await decide(admin, id, "suspend")).json.consultant.status).toBe("suspended");
     expect((await book(buyer.client, owner.record, 1)).status).toBe(404);
@@ -149,7 +145,7 @@ describe("arsip konsultan dan pelestarian riwayat", () => {
     expect((await owner.client.call(bookingAction, "POST", `/api/bookings/${booking.id}/action`, { action: "complete" }, { id: booking.id })).status).toBe(200);
     expect((await buyer.client.call(createReview, "POST", `/api/bookings/${booking.id}/review`, { rating: 4, text: "Pendampingan membantu menata keuangan usaha." }, { id: booking.id })).status).toBe(201);
 
-    const tables = ["bookings", "invoices", "reviews", "conversations", "messages", "answers"] as const;
+    const tables = ["bookings", "invoices", "reviews", "conversations", "messages"] as const;
     const snapshot = tables.map((table) => getDb().prepare(`SELECT * FROM ${table}`).all());
     const archived = await decide(admin, id, "archive");
     expect(archived.json.consultant).toMatchObject({ status: "archived", archiveReason: REASON, reviews: 1, name: PROFILE.name });
@@ -204,16 +200,13 @@ describe("arsip konsultan dan pelestarian riwayat", () => {
     expect((await remove(admin)).status).toBe(404);
   });
 
-  it.each(["report", "answer", "service"] as const)("profil dengan %s tetap tidak dapat dihapus walaupun tidak memiliki transaksi", async (kind) => {
+  it.each(["report", "service"] as const)("profil dengan %s tetap tidak dapat dihapus walaupun tidak memiliki transaksi", async (kind) => {
     const admin = await adminClient();
     const owner = await consultant(admin);
     const id = owner.record.id;
     if (kind === "report") {
       const reporter = await signup();
       expect((await reporter.client.call(createReport, "POST", "/api/reports", { targetType: "consultant", targetId: id, reason: "Profil perlu ditinjau karena informasi tidak sesuai." })).status).toBe(201);
-    } else if (kind === "answer") {
-      const question = SEED_QUESTIONS.find((item) => item.category === "keuangan")!;
-      expect((await owner.client.call(answerQuestion, "POST", `/api/community/questions/${question.id}/answers`, { text: "Catat arus kas secara teratur dan bedakan uang pribadi serta usaha." }, { id: question.id })).status).toBe(201);
     } else {
       expect((await admin.call(createService, "POST", "/api/admin/services", { ...serviceInput(id), published: false })).status).toBe(201);
     }

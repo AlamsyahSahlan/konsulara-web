@@ -11,13 +11,10 @@ import SyaratPage from "@/app/syarat/page";
 import TentangPage from "@/app/tentang/page";
 import { JsonLd } from "@/components/json-ld";
 import { PublicShell } from "@/components/layout/public-shell";
-import { CommunityBoard } from "@/features/sinara/community-board";
-import { SEED_QUESTIONS } from "@/features/sinara/community";
 import { AuthProvider } from "@/features/platform/auth-context";
 import { OrderPanel } from "@/features/sinara/order-panel";
 import { MyOrders, PortalOrders } from "@/features/sinara/order-lists";
 import { ProblemIndex } from "@/features/sinara/problem-index";
-import { QuestionThread } from "@/features/sinara/question-thread";
 import { ServiceCatalog } from "@/features/sinara/service-catalog";
 import { findService, SERVICES } from "@/features/sinara/services";
 import { CONSULTANTS } from "@/features/sinara/consultants";
@@ -98,112 +95,6 @@ describe("Masalah A-Z", () => {
     render(<MasalahPage />);
     expect(screen.getByRole("heading", { level: 1, name: "Masalah Bisnis A-Z" })).toBeTruthy();
     expect(screen.getByRole("link", { name: /Tidak menemukan/ }).getAttribute("href")).toBe("/cek-masalah");
-  });
-});
-
-describe("Komunitas", () => {
-  const count = () => screen.getByText(/^\d+ pertanyaan\.$/).textContent;
-  const noQuestions = () => respond("GET /api/community/questions", () => ({ questions: [], seedAnswers: {} }));
-
-  it("daftar contoh, pencarian, filter bidang, dan keadaan kosong", async () => {
-    noQuestions();
-    render(wrap(<CommunityBoard />));
-    await screen.findByText("13 pertanyaan.");
-    fireEvent.change(screen.getByLabelText("Cari pertanyaan"), { target: { value: "SOP tertulis" } });
-    expect(count()).toBe("1 pertanyaan.");
-    fireEvent.change(screen.getByLabelText("Cari pertanyaan"), { target: { value: "zzzzqq" } });
-    expect(screen.getByText("Belum ada pertanyaan yang cocok")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Cari pertanyaan"), { target: { value: "" } });
-    fireEvent.click(screen.getByRole("button", { name: "Legalitas & Perizinan" }));
-    expect(count()).toBe("2 pertanyaan.");
-    fireEvent.click(screen.getByRole("button", { name: "SDM & Tim" }));
-    expect(count()).toBe("1 pertanyaan.");
-  });
-
-  it("pertanyaan pengguna dari server tampil di atas contoh dan ditandai miliknya", async () => {
-    respond("GET /api/community/questions", () => ({
-      questions: [{ id: "tanya-1", title: "Bagaimana menagih pelanggan yang telat?", body: "Beberapa pelanggan telat membayar dan saya sungkan menagih.", category: "keuangan", askedBy: "Budi", createdAt: "2026-10-26T08:00:00.000Z", mine: true, answers: [] }],
-      seedAnswers: {},
-    }));
-    render(wrap(<CommunityBoard />));
-    await screen.findByText("14 pertanyaan.");
-    expect(screen.getByText("Pertanyaanmu")).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Bagaimana menagih pelanggan yang telat/ }).getAttribute("href")).toBe("/komunitas/tanya-1");
-  });
-
-  it("server tidak terjangkau: pertanyaan contoh tetap tampil dengan peringatan", async () => {
-    respond("GET /api/community/questions", () => failure(500, "Server sedang bermasalah."));
-    render(wrap(<CommunityBoard />));
-    await screen.findByText("13 pertanyaan.");
-    expect(screen.getByText("Pertanyaan pengguna belum dapat dimuat")).toBeTruthy();
-  });
-
-  it("tamu diminta masuk, lalu pengguna dapat bertanya; krisis dan galat server ditampilkan", async () => {
-    noQuestions();
-    const guest = render(wrap(<CommunityBoard />));
-    await screen.findByText("13 pertanyaan.");
-    fireEvent.click(screen.getByRole("button", { name: "Ajukan pertanyaan" }));
-    expect(screen.getByRole("link", { name: "Masuk" }).getAttribute("href")).toContain("/masuk");
-    guest.unmount();
-
-    signIn();
-    respond("POST /api/community/questions", (body) => {
-      const input = body as { body: string };
-      if (input.body.includes("bunuh diri")) return failure(422, "crisis");
-      if (input.body.length < 20) return failure(422, "Isi pertanyaan 20-800 karakter.");
-      return { question: { id: "tanya-baru", title: "Bagaimana cara menagih pelanggan?", body: input.body, category: "keuangan", askedBy: "Budi Contoh", createdAt: "2026-10-27T08:00:00.000Z", mine: true, answers: [] } };
-    });
-    render(wrap(<CommunityBoard />));
-    await screen.findByText("13 pertanyaan.");
-    fireEvent.click(await screen.findByRole("button", { name: "Ajukan pertanyaan" }));
-    fireEvent.change(await screen.findByLabelText("Judul pertanyaan"), { target: { value: "Bagaimana cara menagih pelanggan?" } });
-
-    fireEvent.change(screen.getByLabelText("Ceritakan lebih rinci"), { target: { value: "pendek" } });
-    fireEvent.click(screen.getByRole("button", { name: "Kirim pertanyaan" }));
-    expect((await screen.findByRole("alert")).textContent).toContain("Isi pertanyaan");
-
-    fireEvent.change(screen.getByLabelText("Ceritakan lebih rinci"), { target: { value: "Saya ingin bunuh diri karena usaha saya bangkrut dan utang." } });
-    fireEvent.click(screen.getByRole("button", { name: "Kirim pertanyaan" }));
-    expect(await screen.findByText("Kami peduli dengan keselamatanmu")).toBeTruthy();
-
-    fireEvent.change(screen.getByLabelText("Ceritakan lebih rinci"), { target: { value: "Beberapa pelanggan sering telat membayar dan saya sungkan menagih." } });
-    fireEvent.click(screen.getByRole("button", { name: "Kirim pertanyaan" }));
-    expect(await screen.findByText("Pertanyaan terkirim")).toBeTruthy();
-    expect(screen.queryByText("Kami peduli dengan keselamatanmu")).toBeNull();
-    expect(api.calls.filter((call) => call.key === "POST /api/community/questions")).toHaveLength(3);
-    await waitFor(() => expect(api.calls.filter((call) => call.key === "GET /api/community/questions").length).toBeGreaterThanOrEqual(2));
-  });
-
-  it("utas pertanyaan contoh menampilkan jawaban, dan id tidak dikenal menampilkan pesan", async () => {
-    noQuestions();
-    const seed = SEED_QUESTIONS[0];
-    const thread = render(wrap(<QuestionThread id={seed.id} />));
-    expect(await screen.findByRole("heading", { level: 1, name: seed.title })).toBeTruthy();
-    expect(screen.getByText(`${seed.answers.length} jawaban konsultan`)).toBeTruthy();
-    expect(screen.getAllByText(/Profil contoh/).length).toBeGreaterThanOrEqual(seed.answers.length);
-    expect(screen.queryByText("Jawab pertanyaan ini")).toBeNull();
-    thread.unmount();
-    render(wrap(<QuestionThread id="tanya-tidak-ada" />));
-    expect(await screen.findByText("Pertanyaan tidak ditemukan")).toBeTruthy();
-  });
-
-  it("utas menampilkan jawaban konsultan terverifikasi dan form jawaban untuk konsultan", async () => {
-    signIn({ ...USER, id: "u2", role: "konsultan" });
-    respond("GET /api/community/questions", () => ({
-      questions: [{
-        id: "tanya-1", title: "Bagaimana menagih pelanggan yang telat?", body: "Beberapa pelanggan telat membayar dan saya sungkan menagih.", category: "keuangan", askedBy: "Budi", createdAt: "2026-10-26T08:00:00.000Z", mine: false,
-        answers: [{ id: "j1", consultantId: "k-1", consultantName: "Sari Konsultan", consultantTitle: "Konsultan keuangan", consultantReal: true, photoUrl: null, text: "Kirim pengingat sebelum jatuh tempo dan sampaikan dengan ramah.", createdAt: "2026-10-27T01:00:00.000Z" }],
-      }],
-      seedAnswers: {},
-    }));
-    respond("POST /api/community/questions/tanya-1/answers", () => ({ answer: {} }));
-    render(wrap(<QuestionThread id="tanya-1" />));
-    expect(await screen.findByText("1 jawaban konsultan")).toBeTruthy();
-    expect(screen.getByText("Terverifikasi")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Sari Konsultan" }).getAttribute("href")).toBe("/konsultan/k-1");
-    fireEvent.change(await screen.findByLabelText("Jawabanmu sebagai konsultan"), { target: { value: "Tambahkan juga denda keterlambatan di perjanjian awal." } });
-    fireEvent.click(screen.getByRole("button", { name: "Kirim jawaban" }));
-    await waitFor(() => expect(api.calls.some((call) => call.key === "POST /api/community/questions/tanya-1/answers")).toBe(true));
   });
 });
 
@@ -365,8 +256,10 @@ describe("Kerangka situs publik", () => {
     route.pathname = "/masalah/omzet-turun";
     render(<PublicShell><p>Isi</p></PublicShell>);
     const services = within(screen.getByRole("navigation", { name: "Layanan" }));
-    expect(services.getAllByRole("link")).toHaveLength(7);
+    expect(services.getAllByRole("link")).toHaveLength(5);
     expect(services.queryByRole("link", { name: "Toko" })).toBeNull();
+    expect(services.queryByRole("link", { name: "Artikel" })).toBeNull();
+    expect(services.queryByRole("link", { name: "Komunitas" })).toBeNull();
     const account = within(screen.getByRole("navigation", { name: "Akun dan konsultan" }));
     expect(account.getByRole("link", { name: "Untuk Konsultan" }).getAttribute("href")).toBe("/portal-konsultan");
     expect(account.getByRole("link", { name: "Kantor Virtual Tim Agen" }).getAttribute("href")).toBe("/office");
@@ -384,16 +277,16 @@ describe("SEO", () => {
     expect(urls).toContain("http://localhost:3000/masalah/omzet-turun");
     expect(urls.some((url) => url.includes("/alat"))).toBe(false);
     expect(urls).toContain("http://localhost:3000/konsultan/rina-kusuma");
-    expect(urls).toContain("http://localhost:3000/artikel/menguji-ide-usaha-modal-kecil");
     expect(urls).toContain("http://localhost:3000/jasa/pendampingan-nib");
-    expect(urls).toContain(`http://localhost:3000/komunitas/${SEED_QUESTIONS[0].id}`);
     expect(urls.some((url) => url.includes("localhost:3000/toko"))).toBe(false);
     expect(urls.some((url) => url.includes("localhost:3000/langganan"))).toBe(false);
+    expect(urls.some((url) => url.includes("localhost:3000/artikel"))).toBe(false);
+    expect(urls.some((url) => url.includes("localhost:3000/komunitas"))).toBe(false);
     for (const path of ["/janji", "/dashboard", "/analyses", "/api", "/office", "/portal-konsultan", "/admin", "/akun", "/invoice", "/konsultasi", "/notifikasi", "/masuk"]) {
       expect(urls.some((url) => url.includes(`localhost:3000${path}`))).toBe(false);
     }
-    // 11 halaman tetap + 10 konsultan + 24 masalah + 22 artikel + 13 pertanyaan + 12 jasa
-    expect(urls).toHaveLength(11 + 10 + 24 + 22 + 13 + 12);
+    // 9 halaman tetap + 10 konsultan + 24 masalah + 12 jasa
+    expect(urls).toHaveLength(9 + 10 + 24 + 12);
   });
 
   it("robots mengizinkan situs publik, melarang API, Kantor Virtual, dan halaman akun, dan menunjuk sitemap", () => {

@@ -8,7 +8,6 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { articlesByCategory } from "@/features/sinara/articles";
 import { findCategory } from "@/features/sinara/categories";
 import { PublicConsultantList } from "@/features/sinara/public-consultants";
 import { PROBLEMS, findProblem, relatedProblems } from "@/features/sinara/problems";
@@ -31,7 +30,6 @@ async function ProblemContent({ params }: { params: Params }) {
   const problem = findProblem(slug);
   if (!problem) notFound();
   const category = findCategory(problem.category);
-  const articles = articlesByCategory(problem.category).slice(0, 3);
   const related = relatedProblems(problem);
 
   return (
@@ -89,22 +87,6 @@ async function ProblemContent({ params }: { params: Params }) {
         <PublicConsultantList category={problem.category} others={problem.alsoCategories} />
         <p className="inline-flex items-center gap-1.5 text-xs text-muted"><AlertTriangle aria-hidden className="size-3.5" /> Profil bertanda &quot;Profil contoh&quot; adalah data demo.</p>
       </section>
-
-      {articles.length > 0 ? (
-        <section aria-labelledby="artikel-terkait" className="space-y-3">
-          <h2 id="artikel-terkait" className="font-serif text-xl font-semibold">Bacaan terkait</h2>
-          <ul className="grid gap-3 md:grid-cols-3">
-            {articles.map((article) => (
-              <li key={article.slug} className="flex">
-                <Link href={`/artikel/${article.slug}`} className="flex w-full flex-col gap-1 rounded-xl border border-border bg-surface p-4 hover:border-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
-                  <span className="font-semibold leading-snug">{article.title}</span>
-                  <span className="text-sm text-muted">{article.readMinutes} menit baca</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
 
       {related.length > 0 ? (
         <section aria-labelledby="masalah-terkait" className="space-y-3">

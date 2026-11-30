@@ -24,7 +24,7 @@ export default function PrivasiPage() {
         <ul className="list-inside list-disc space-y-1.5">
           <li><strong>Janji dan pesanan jasa</strong>: nama yang Anda tulis, ringkasan masalah, jadwal, status, dan invoice. Konsultan melihat ringkasan permintaan janji untuk menyetujui atau menolak sebelum pemesan membayar.</li>
           <li><strong>Pesan chat</strong> di Ruang Chat. Hanya pemesan dan konsultan terkait yang dapat membacanya. Pesan yang dilaporkan dapat ditinjau admin.</li>
-          <li><strong>Pertanyaan dan jawaban komunitas</strong> bersifat publik, termasuk nama tampilan yang Anda pilih. <strong>Ulasan</strong> menampilkan nama yang Anda pakai saat memesan.</li>
+          <li><strong>Ulasan</strong> menampilkan nama yang Anda pakai saat memesan sesi yang sudah selesai.</li>
           <li><strong>Profil konsultan</strong>: data profil tampil publik setelah diverifikasi; Kartu Tanda Penduduk (KTP), Daftar Riwayat Hidup (CV), bukti keahlian, rekening bank, dan catatan kredensial hanya dilihat admin.</li>
           <li><strong>Notifikasi</strong>, <strong>laporan penyalahgunaan</strong>, dan <strong>catatan audit</strong> tindakan penting (misalnya verifikasi konsultan dan moderasi).</li>
         </ul>

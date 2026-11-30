@@ -402,7 +402,7 @@ describe("dashboard admin", () => {
   it("menyetujui konsultan dan menolak laporan dengan keputusan tercatat", async () => {
     signIn({ ...USER, role: "admin" });
     let status = "pending";
-    respond("GET /api/admin/overview", () => ({ overview: { users: { pebisnis: 2, konsultan: 1 }, consultants: { pending: 1, verified: 0 }, bookings: { total: 3, aktif: 1, selesai: 1 }, orders: { total: 0 }, invoices: { dibayar: 2, nilaiDibayarIdr: 300000 }, openReports: 1, questions: 4, outbox: 5 } }));
+    respond("GET /api/admin/overview", () => ({ overview: { users: { pebisnis: 2, konsultan: 1 }, consultants: { pending: 1, verified: 0 }, bookings: { total: 3, aktif: 1, selesai: 1 }, orders: { total: 0 }, invoices: { dibayar: 2, nilaiDibayarIdr: 300000 }, openReports: 1, outbox: 5 } }));
     respond("GET /api/admin/consultants", () => ({ consultants: [{ ...consultant, status }] }));
     respond("POST /api/admin/consultants/k-1", (body) => {
       if ((body as { action: string }).action === "reject" && !(body as { reason?: string }).reason) return failure(422, "Tulis alasan agar konsultan tahu apa yang perlu diperbaiki.");
@@ -410,9 +410,8 @@ describe("dashboard admin", () => {
       return { consultant: { ...consultant, status } };
     });
     let reportStatus = "open";
-    respond("GET /api/admin/reports", () => ({ reports: [{ id: "r1", targetType: "question", targetId: "q1", reason: "Berisi iklan.", status: reportStatus, resolution: null, reporterEmail: "a@contoh.test", createdAt: "2026-10-27T01:00:00.000Z", resolvedAt: null, excerpt: "Jual obat murah" }] }));
+    respond("GET /api/admin/reports", () => ({ reports: [{ id: "r1", targetType: "message", targetId: "1", reason: "Berisi iklan.", status: reportStatus, resolution: null, reporterEmail: "a@contoh.test", createdAt: "2026-10-27T01:00:00.000Z", resolvedAt: null, excerpt: "Jual obat murah" }] }));
     respond("POST /api/admin/reports/r1", () => { reportStatus = "dismissed"; return { report: {} }; });
-    respond("GET /api/admin/articles", () => ({ articles: [] }));
     respond("GET /api/admin/users", () => ({ users: [] }));
     respond("GET /api/admin/outbox", () => ({ outbox: [], providers: { email: false, whatsapp: false } }));
     respond("GET /api/admin/audit", () => ({ audit: [] }));

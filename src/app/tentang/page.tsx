@@ -3,7 +3,6 @@ import Link from "next/link";
 
 import { Alert } from "@/components/ui/alert";
 import { LegalPage, LegalSection } from "@/features/sinara/legal-page";
-import { ARTICLES } from "@/features/sinara/articles";
 import { CATEGORIES } from "@/features/sinara/categories";
 import { CONSULTANTS } from "@/features/sinara/consultants";
 import { PROBLEMS } from "@/features/sinara/problems";
@@ -36,10 +35,9 @@ export default function TentangPage() {
       <LegalSection id="isi" title="Yang tersedia saat ini">
         <ul className="list-inside list-disc space-y-1.5">
           <li>{CATEGORIES.length} bidang masalah dan {PROBLEMS.length} entri <Link href="/masalah" className="underline underline-offset-4">Masalah Bisnis A-Z</Link>.</li>
-          <li>{ARTICLES.length} <Link href="/artikel" className="underline underline-offset-4">artikel bisnis</Link>.</li>
           <li>Akun pebisnis dan konsultan, verifikasi konsultan oleh admin, serta {CONSULTANTS.length} profil contoh opsional yang dapat disembunyikan oleh admin.</li>
           <li>Pemesanan sesi dengan invoice dan pembayaran simulasi, Ruang Chat dengan konsultan, ulasan, dan notifikasi di dalam aplikasi.</li>
-          <li>Komunitas tanya-jawab yang dijawab konsultan terverifikasi, laporan penyalahgunaan, dan marketplace jasa dari konsultan nyata atau profil contoh.</li>
+          <li>Laporan penyalahgunaan serta katalog jasa siap pesan dari konsultan nyata atau profil contoh.</li>
           <li>Chat dengan agen berbasis aturan (MOCK) atau, bila diaktifkan dan disetujui pengguna, model AI lewat Copilot SDK.</li>
         </ul>
       </LegalSection>
@@ -54,7 +52,7 @@ export default function TentangPage() {
       <LegalSection id="batas" title="Batasan yang perlu diketahui">
         <ul className="list-inside list-disc space-y-1.5">
           <li>Hasil agen adalah hipotesis awal, bukan penilaian profesional dan bukan jaminan hasil usaha.</li>
-          <li>Artikel dan jawaban komunitas bersifat edukasi umum, bukan nasihat hukum, pajak, atau keuangan yang disesuaikan dengan kondisi usahamu.</li>
+          <li>Informasi Masalah A-Z bersifat edukasi umum, bukan nasihat hukum, pajak, atau keuangan yang disesuaikan dengan kondisi usahamu.</li>
           <li>Pembayaran belum nyata (mode bawaan masih simulasi, dukungan Midtrans opsional), dan notifikasi email/WhatsApp dicatat di antrean Admin bila penyedia kirim pesan belum dihubungkan.</li>
           <li>Verifikasi konsultan memeriksa kelengkapan dokumen yang diberikan, bukan menjamin lisensi profesi atau hasil usaha.</li>
         </ul>

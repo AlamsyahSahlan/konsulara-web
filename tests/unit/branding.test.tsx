@@ -21,12 +21,11 @@ it("beranda menjelaskan alur Cek Masalah ke konsultan tanpa mengklaim AI atau ko
   render(<HomePage />);
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Masalah usaha? Selesaikan bersama konsultan yang tepat.");
   for (const label of ["Cek Masalah", "Buat Janji", "Chat Konsultan", "Jasa Konsultan"]) expect(screen.getAllByRole("link", { name: new RegExp(`^${label}`) }).length).toBeGreaterThan(0);
-  expect(screen.getByRole("heading", { name: "Artikel Bisnis Terkini untuk Anda" })).toBeTruthy();
   const hrefs = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
-  for (const href of ["/cek-masalah", "/chat", "/konsultan", "/masalah", "/artikel", "/komunitas", "/jasa", "/portal-konsultan"]) expect(hrefs).toContain(href);
+  for (const href of ["/cek-masalah", "/chat", "/konsultan", "/masalah", "/jasa", "/portal-konsultan"]) expect(hrefs).toContain(href);
   expect(hrefs).toContain("/konsultan?bidang=keuangan");
   expect(hrefs).toContain("/masalah/omzet-turun");
-  expect(hrefs.some((href) => href?.startsWith("/alat"))).toBe(false);
+  expect(hrefs.some((href) => href?.startsWith("/alat") || href?.startsWith("/artikel") || href?.startsWith("/komunitas"))).toBe(false);
   expect(screen.getByText(/Agen MOCK/)).toBeTruthy();
   expect(screen.getByText(/Profil bertanda "Profil contoh" adalah data fiktif untuk mencoba alur/)).toBeTruthy();
   expect(screen.getByText(/Bukan jaminan hasil usaha/)).toBeTruthy();

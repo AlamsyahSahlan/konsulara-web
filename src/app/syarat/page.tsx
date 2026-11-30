@@ -39,7 +39,7 @@ export default function SyaratPage() {
       </LegalSection>
 
       <LegalSection id="hasil" title="4. Bukan nasihat profesional">
-        <p>Hasil Cek Masalah, jawaban agen, dan artikel adalah informasi edukasi umum. Semuanya bukan nasihat hukum, pajak, keuangan, atau investasi, dan bukan jaminan keuntungan atau hasil usaha. Keputusan usaha tetap tanggung jawab Anda; untuk keputusan penting, konsultasikan dengan profesional yang berwenang. Konsultan bertanggung jawab atas saran yang mereka berikan, bukan Konsulara.</p>
+        <p>Hasil Cek Masalah, jawaban agen, dan informasi Masalah A-Z adalah informasi edukasi umum. Semuanya bukan nasihat hukum, pajak, keuangan, atau investasi, dan bukan jaminan keuntungan atau hasil usaha. Keputusan usaha tetap tanggung jawab Anda; untuk keputusan penting, konsultasikan dengan profesional yang berwenang. Konsultan bertanggung jawab atas saran yang mereka berikan, bukan Konsulara.</p>
       </LegalSection>
 
       <LegalSection id="ai" title="5. Agen dan model AI">
@@ -48,7 +48,7 @@ export default function SyaratPage() {
 
       <LegalSection id="pengguna" title="6. Tanggung jawab pengguna">
         <ul className="list-inside list-disc space-y-1.5">
-          <li>Isi informasi dengan jujur dan jangan memasukkan data pribadi sensitif, data pelanggan, atau rahasia usaha pada kolom bebas, terutama di komunitas yang tampil publik.</li>
+          <li>Isi informasi dengan jujur dan jangan memasukkan data pribadi sensitif, data pelanggan, atau rahasia usaha pada kolom bebas.</li>
           <li>Jangan memakai layanan untuk hal yang melanggar hukum, menyesatkan, atau merugikan pihak lain. Jangan mengajak transaksi di luar platform, mengirim spam, atau melecehkan.</li>
           <li>Jangan mencoba mengganggu, membebani, atau menembus keamanan layanan.</li>
           <li>Konten yang melanggar dapat dilaporkan dan disembunyikan admin, dan akun pelanggar dapat dinonaktifkan.</li>
@@ -56,7 +56,7 @@ export default function SyaratPage() {
       </LegalSection>
 
       <LegalSection id="konten" title="7. Konten dan dokumen">
-        <p>Artikel bisnis, jawaban komunitas, dan materi promosi yang dibuat Agen Promosi bersifat referensi umum dan perlu Anda periksa kesesuaiannya sebelum dipakai, termasuk kebenaran klaim promosi yang Anda sampaikan.</p>
+        <p>Informasi Masalah A-Z dan materi promosi yang dibuat Agen Promosi bersifat referensi umum dan perlu Anda periksa kesesuaiannya sebelum dipakai, termasuk kebenaran klaim promosi yang Anda sampaikan.</p>
       </LegalSection>
 
       <LegalSection id="batas" title="8. Batas tanggung jawab">

@@ -11,7 +11,7 @@ import { notify } from "@/server/platform/notify";
 import type { SessionUser } from "@/server/platform/auth";
 import { adminReasonSchema, assertAdmin } from "@/server/platform/admin-policy";
 
-export const TARGET_TYPES = ["question", "answer", "message", "review", "consultant"] as const;
+export const TARGET_TYPES = ["message", "review", "consultant"] as const;
 export type TargetType = (typeof TARGET_TYPES)[number];
 
 export const reportSchema = z.strictObject({
@@ -29,8 +29,6 @@ export const reportDecisionSchema = z.strictObject({
 function ownerOf(type: TargetType, id: string): string | undefined {
   const db = getDb();
   switch (type) {
-    case "question": return row<{ user_id: string }>(db.prepare("SELECT user_id FROM questions WHERE id=?").get(id))?.user_id;
-    case "answer": return row<{ user_id: string }>(db.prepare("SELECT user_id FROM answers WHERE id=?").get(id))?.user_id;
     case "message": return row<{ sender_user_id: string }>(db.prepare("SELECT sender_user_id FROM messages WHERE id=?").get(Number(id) || -1))?.sender_user_id;
     case "review": return row<{ user_id: string }>(db.prepare("SELECT user_id FROM reviews WHERE id=?").get(id))?.user_id;
     case "consultant": return getRecord(id)?.ownerUserId;
@@ -75,8 +73,6 @@ function excerptOf(type: TargetType, id: string): string {
   const db = getDb();
   const text = (() => {
     switch (type) {
-      case "question": return row<{ title: string }>(db.prepare("SELECT title FROM questions WHERE id=?").get(id))?.title;
-      case "answer": return row<{ text: string }>(db.prepare("SELECT text FROM answers WHERE id=?").get(id))?.text;
       case "message": return row<{ text: string }>(db.prepare("SELECT text FROM messages WHERE id=?").get(Number(id) || -1))?.text;
       case "review": return row<{ text: string }>(db.prepare("SELECT text FROM reviews WHERE id=?").get(id))?.text;
       case "consultant": return getRecord(id)?.name;
@@ -98,8 +94,6 @@ export function listReports(status?: "open" | "resolved" | "dismissed"): ReportV
 
 function hideTarget(db: ReturnType<typeof getDb>, type: TargetType, id: string, reason: string) {
   switch (type) {
-    case "question": db.prepare("UPDATE questions SET hidden=1 WHERE id=?").run(id); break;
-    case "answer": db.prepare("UPDATE answers SET hidden=1 WHERE id=?").run(id); break;
     case "message": db.prepare("UPDATE messages SET hidden=1 WHERE id=?").run(Number(id) || -1); break;
     case "review": db.prepare("UPDATE reviews SET hidden=1 WHERE id=?").run(id); break;
     case "consultant": db.prepare("UPDATE consultants SET status='suspended', rejection_reason=?, updated_at=? WHERE id=?").run(reason, nowIso(), id); break;

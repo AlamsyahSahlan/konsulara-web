@@ -81,9 +81,11 @@ describe("PublicShell", () => {
     expect(info.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(info);
     expect(info.getAttribute("aria-expanded")).toBe("true");
-    for (const [label, href] of [["Masalah A-Z", "/masalah"], ["Artikel Bisnis", "/artikel"], ["Komunitas", "/komunitas"]]) {
+    for (const [label, href] of [["Cek Masalah", "/cek-masalah"], ["Masalah A-Z", "/masalah"], ["Tentang Konsulara", "/tentang"]]) {
       expect(nav.getByRole("link", { name: label }).getAttribute("href")).toBe(href);
     }
+    expect(nav.queryByRole("link", { name: "Artikel Bisnis" })).toBeNull();
+    expect(nav.queryByRole("link", { name: "Komunitas" })).toBeNull();
     fireEvent.keyDown(document, { key: "Escape" });
     expect(info.getAttribute("aria-expanded")).toBe("false");
     expect(await screen.findByRole("link", { name: "Masuk" })).toBeTruthy();
@@ -427,21 +429,19 @@ describe("Portal Konsultan", () => {
     const incoming = () => ({ id: "b1", consultantId: "k-1", consultantName: "Sari", consultantTitle: "", consultantReal: true, categoryId: "keuangan", contactName: "Budi", topic: "Arus kas saya kosong.", channel: "chat", date: "2026-10-28", time: "09:00", priceIdr: 150000, status, createdAt: "2026-10-27T01:00:00.000Z", invoice: null, conversationId: status === "dikonfirmasi" ? "c1" : null, canReview: false, reviewed: false, cancelRefund: null });
     respond("GET /api/portal/bookings", () => ({ bookings: [incoming()] }));
     respond("POST /api/bookings/b1/action", () => { status = "dikonfirmasi"; return { booking: incoming() }; });
-    respond("GET /api/community/pending", () => ({ pending: [] }));
     render(wrap(<ConsultantPortal />));
     expect(await screen.findByText("Permintaan sesi masuk")).toBeTruthy();
     fireEvent.click(await screen.findByRole("button", { name: "Terima sesi" }));
     expect(await screen.findByText("Dikonfirmasi")).toBeTruthy();
     expect(screen.getByRole("link", { name: /Buka Ruang Chat/ }).getAttribute("href")).toBe("/konsultasi/c1");
     expect(screen.getByRole("button", { name: "Tandai selesai" })).toBeTruthy();
-    expect(screen.getByText("Tidak ada pertanyaan yang menunggu jawabanmu")).toBeTruthy();
+    expect(screen.queryByText("Pertanyaan komunitas")).toBeNull();
   });
 
   it("admin memakai mode operator, dan Agen Promosi membuat materi dari profil contoh terpilih", async () => {
     signIn({ ...USER, role: "admin" });
     respond("GET /api/portal/bookings", () => ({ bookings: [] }));
     respond("GET /api/portal/orders", () => ({ orders: [] }));
-    respond("GET /api/community/pending", () => ({ pending: [] }));
     render(wrap(<ConsultantPortal />));
     expect(await screen.findByText("Mode operator")).toBeTruthy();
     expect(await screen.findByText("Belum ada permintaan sesi")).toBeTruthy();

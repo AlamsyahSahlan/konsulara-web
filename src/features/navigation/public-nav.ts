@@ -1,18 +1,15 @@
 import {
-  ClipboardCheck, MessageCircle, MessagesSquare, Newspaper,
-  Package, Stethoscope, UserRoundSearch, type LucideIcon,
+  ClipboardCheck, MessageCircle, Package, Stethoscope, UserRoundSearch, type LucideIcon,
 } from "lucide-react";
 
 export type PublicNavItem = { href: string; label: string; icon: LucideIcon };
 
-// Menu utama situs publik Konsulara (padanan menu Alodokter: cek gejala, chat dokter, cari dokter, penyakit A-Z, artikel, komunitas, jasa).
+// Menu utama situs publik Konsulara.
 export const PUBLIC_NAV_ITEMS: readonly PublicNavItem[] = [
   { href: "/cek-masalah", label: "Cek Masalah", icon: ClipboardCheck },
   { href: "/chat", label: "Chat", icon: MessageCircle },
   { href: "/konsultan", label: "Cari Konsultan", icon: UserRoundSearch },
   { href: "/masalah", label: "Masalah A-Z", icon: Stethoscope },
-  { href: "/artikel", label: "Artikel", icon: Newspaper },
-  { href: "/komunitas", label: "Komunitas", icon: MessagesSquare },
   { href: "/jasa", label: "Jasa", icon: Package },
 ];
 

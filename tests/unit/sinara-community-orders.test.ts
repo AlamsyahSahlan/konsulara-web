@@ -1,46 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { validateDraft, type BookingDraft } from "@/features/sinara/booking";
-import { CATEGORIES } from "@/features/sinara/categories";
-import { SEED_QUESTIONS, validateQuestion } from "@/features/sinara/community";
 import { filterConsultants } from "@/features/sinara/consultant-filter";
 import { CONSULTANTS, findConsultant } from "@/features/sinara/consultants";
 import { ORDER_ACTIVE, canTransitionOrder, validateOrder } from "@/features/sinara/orders";
 import { SERVICES, findService, servicesByConsultant } from "@/features/sinara/services";
 
 const NOW = new Date(2026, 9, 27, 8, 0);
-const draft = { title: "Bagaimana cara menentukan harga?", body: "Saya baru mulai jualan dan bingung menentukan harga jual produk baru.", category: "keuangan" as const, askedBy: "Pemilik warung" };
-
-describe("data komunitas awal", () => {
-  it("13 pertanyaan unik, bidang valid, dan jawaban dari konsultan yang sesuai bidang", () => {
-    expect(SEED_QUESTIONS).toHaveLength(13);
-    expect(new Set(SEED_QUESTIONS.map((item) => item.id)).size).toBe(13);
-    for (const question of SEED_QUESTIONS) {
-      expect(CATEGORIES.some((item) => item.id === question.category)).toBe(true);
-      expect(question.askedBy).toContain("(contoh)");
-      expect(question.answers.length).toBeGreaterThanOrEqual(1);
-      expect(question.answers.some((answer) => findConsultant(answer.consultantId)?.categories.includes(question.category))).toBe(true);
-      for (const answer of question.answers) expect(answer.text.length).toBeGreaterThanOrEqual(20);
-    }
-    expect(JSON.stringify(SEED_QUESTIONS)).not.toMatch(/\bpasal\b|menurut (penelitian|survei)/i);
-  });
-});
-
-describe("validateQuestion", () => {
-  it("menolak masukan di luar batas", () => {
-    expect(validateQuestion(draft)).toBeNull();
-    expect(validateQuestion({ ...draft, title: "pendek" })).toContain("Judul");
-    expect(validateQuestion({ ...draft, body: "pendek" })).toContain("Isi pertanyaan");
-    expect(validateQuestion({ ...draft, body: "x".repeat(801) })).toContain("Isi pertanyaan");
-    expect(validateQuestion({ ...draft, askedBy: "a" })).toContain("Nama tampilan");
-    expect(validateQuestion({ ...draft, category: "hantu" as never })).toBe("Pilih bidang masalah.");
-  });
-
-  it("pertanyaan berisi niat menyakiti diri tidak dipublikasikan", () => {
-    expect(validateQuestion({ ...draft, body: "Usaha saya hancur dan saya ingin bunuh diri sekarang juga." })).toBe("crisis");
-    expect(validateQuestion({ ...draft, title: "Saya mau bunuh diri saja karena usaha" })).toBe("crisis");
-  });
-});
 
 describe("jasa dan pesanan", () => {
   const service = findService("hitung-ulang-harga-pokok");

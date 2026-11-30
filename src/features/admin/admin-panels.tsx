@@ -36,7 +36,7 @@ type Overview = {
   invoices: { dibayar: number; nilaiDibayarIdr: number };
   escrow?: { ditahanIdr: number; sengketa: number; siapCairIdr: number; pencairanMenunggu?: number };
   storage?: { mode: "turso-cloud" | "vercel-ephemeral" | "sqlite-local"; encryptedBlobs: boolean };
-  openReports: number; questions: number; outbox: number;
+  openReports: number; outbox: number;
 };
 
 export function OverviewPanel() {
@@ -54,7 +54,6 @@ export function OverviewPanel() {
     ["Pesanan jasa", String(o.orders.total)],
     ["Invoice dibayar (simulasi)", `${o.invoices.dibayar} · ${formatRupiah(o.invoices.nilaiDibayarIdr)}`],
     ["Laporan terbuka", String(o.openReports), o.openReports > 0 ? "Perlu ditinjau" : undefined],
-    ["Pertanyaan komunitas", String(o.questions)],
     ["Email/WhatsApp tercatat (belum terkirim)", String(o.outbox)],
   ];
   if (o.escrow) {
@@ -97,12 +96,12 @@ export function OverviewPanel() {
           <li key={label}><Card className="space-y-1"><p className="text-sm text-muted">{label}</p><p className="font-serif text-2xl font-semibold">{value}</p>{flag ? <Badge tone="warning">{flag}</Badge> : null}</Card></li>
         ))}
       </ul>
-      <Alert tone="info" title="Cara menangani profil contoh">Buka Portal Konsultan sebagai admin untuk menanggapi sesi, pesanan, chat, dan pertanyaan atas nama profil contoh (mode operator).</Alert>
+      <Alert tone="info" title="Cara menangani profil contoh">Buka Portal Konsultan sebagai admin untuk menanggapi sesi, pesanan jasa, dan chat atas nama profil contoh (mode operator).</Alert>
     </div>
   );
 }
 
-const TARGET_LABEL: Record<ReportView["targetType"], string> = { question: "Pertanyaan", answer: "Jawaban", message: "Pesan chat", review: "Ulasan", consultant: "Profil konsultan" };
+const TARGET_LABEL: Record<ReportView["targetType"], string> = { message: "Pesan chat", review: "Ulasan", consultant: "Profil konsultan" };
 
 function ReportRow({ report, onDone }: { report: ReportView; onDone: () => void }) {
   const [action, setAction] = useState<"hide" | "hide_and_suspend" | "dismiss" | null>(null);

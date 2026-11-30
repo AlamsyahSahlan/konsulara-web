@@ -18,7 +18,6 @@ import { ConsultantPracticeControls, ConsultantVerificationDocs, ConsultantWalle
 import { CONSULTANTS, findConsultant, type Consultant } from "@/features/sinara/consultants";
 import { getVerificationChecklist } from "@/features/sinara/verification-checklist";
 import { PortalOrders } from "@/features/sinara/order-lists";
-import { PortalCommunity } from "@/features/sinara/portal-community";
 import { generatePromo } from "@/features/sinara/promo";
 import type { ConsultantRecord } from "@/server/platform/consultants";
 import { ConsultantServices } from "@/features/admin/services-panel";
@@ -176,11 +175,6 @@ function RealConsultant({ userName }: { userName: string }) {
             <h2 id="kelola-jasa" className="font-serif text-2xl font-semibold">Kelola jasamu</h2>
             <ConsultantServices consultant={record} />
           </section>
-          <section aria-labelledby="tanya-komunitas" className="space-y-4">
-            <h2 id="tanya-komunitas" className="font-serif text-2xl font-semibold">Pertanyaan komunitas</h2>
-            <p className="max-w-2xl text-sm text-muted">Pertanyaan di bidang keahlianmu yang belum kamu jawab. Jawaban membantu pebisnis dan memperkenalkan keahlianmu.</p>
-            <PortalCommunity />
-          </section>
           <PromoSection consultant={record} />
         </>
       ) : null}
@@ -195,7 +189,7 @@ function OperatorMode() {
   return (
     <div className="space-y-10">
       <Alert tone="info" title="Mode operator">
-        Profil contoh tidak punya akun, jadi admin menanggapi permintaan, pesanan, chat, dan pertanyaan atas nama profil yang dipilih. Pemesan melihatnya sebagai &quot;Operator Konsulara&quot;.
+        Profil contoh tidak punya akun, jadi admin menanggapi permintaan sesi, pesanan jasa, dan chat atas nama profil yang dipilih. Pemesan melihatnya sebagai &quot;Operator Konsulara&quot;.
       </Alert>
       <Card className="flex flex-wrap items-end gap-4">
         <label className="min-w-64 flex-1 space-y-1.5 text-sm">
@@ -210,10 +204,6 @@ function OperatorMode() {
       <section aria-labelledby="pesanan-jasa" className="space-y-4">
         <h2 id="pesanan-jasa" className="font-serif text-2xl font-semibold">Pesanan jasa masuk</h2>
         <PortalOrders consultantId={consultant.id} />
-      </section>
-      <section aria-labelledby="tanya-komunitas" className="space-y-4">
-        <h2 id="tanya-komunitas" className="font-serif text-2xl font-semibold">Pertanyaan komunitas</h2>
-        <PortalCommunity key={consultant.id} operatorFor={consultant.id} />
       </section>
       <PromoSection key={consultant.id} consultant={consultant} />
     </div>

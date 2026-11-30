@@ -1,6 +1,5 @@
 import { ChevronDown } from "lucide-react";
 
-import { ARTICLES } from "@/features/sinara/articles";
 import { CATEGORIES } from "@/features/sinara/categories";
 import { PublicConsultantCount } from "@/features/sinara/public-consultants";
 import { PROBLEMS } from "@/features/sinara/problems";
@@ -12,12 +11,11 @@ export function ContentStats() {
     { value: <PublicConsultantCount />, label: "konsultan tersedia" },
     { value: CATEGORIES.length, label: "bidang masalah" },
     { value: PROBLEMS.length, label: "masalah bisnis A-Z" },
-    { value: ARTICLES.length, label: "artikel bisnis" },
     { value: <PublicServiceCount />, label: "jasa siap pesan" },
   ];
   return (
     <section aria-label="Isi layanan" className="rounded-2xl border border-border bg-surface px-4 py-5 sm:px-6">
-      <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+      <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {stats.map((item) => (
           <div key={item.label} className="text-center">
             <dd className="font-serif text-3xl font-semibold text-brand-strong">{item.value}</dd>
@@ -30,7 +28,7 @@ export function ContentStats() {
 }
 
 const FAQ = [
-  { q: "Apakah Konsulara gratis?", a: "Cek Masalah, Chat agen awal, artikel, Masalah A-Z, dan baca Komunitas dapat dipakai tanpa biaya. Sesi konsultasi 60 menit dan jasa berbayar sesuai tarif konsultan (pembayaran bawaan masih simulasi, dengan dukungan Midtrans opsional)." },
+  { q: "Apakah Konsulara gratis?", a: "Cek Masalah, Chat agen awal, dan Masalah A-Z dapat dipakai tanpa biaya. Sesi konsultasi 60 menit dan jasa berbayar sesuai tarif konsultan (pembayaran bawaan masih simulasi, dengan dukungan Midtrans opsional)." },
   { q: "Bagaimana mencegah konsultan palsu agar pelanggan tidak rugi?", a: "Konsultan yang mendaftar tidak langsung tampil di publik. Pendaftar wajib mengunggah foto wajah, Kartu Tanda Penduduk (KTP), Daftar Riwayat Hidup (CV) PDF, bukti keahlian, dan rekening bank atas nama KTP untuk diperiksa Admin. Selain itu: (1) pemesan mengirim janji dulu tanpa bayar, baru bayar dalam 1 jam setelah konsultan menyetujui; (2) dana ditahan aman di sistem sampai sesi selesai dan dikonfirmasi klien (atau lewat 24 jam tanpa komplain); (3) ulasan hanya bisa ditulis pemesan yang sesinya selesai; dan (4) pelanggan bisa melaporkan konsultan bermasalah agar ditangguhkan admin." },
   { q: "Apa bedanya konsultan Terverifikasi dan Profil contoh?", a: "Konsultan Terverifikasi adalah pendaftar nyata yang sudah lolos pemeriksaan Admin. Sedangkan profil bertanda Profil contoh adalah data fiktif bawaan untuk mencoba alur layanan (ditangani Admin dalam mode operator dan dapat disembunyikan kapan saja dari Dashboard Admin)." },
   { q: "Apa bedanya agen dan konsultan?", a: "Agen adalah program yang membantu analisis awal dan mengarahkan kamu. Konsultan adalah manusia yang menilai kondisi usahamu secara langsung. Agen tidak menggantikan konsultan." },

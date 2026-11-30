@@ -23,7 +23,7 @@ async function Results({ searchParams }: { searchParams: Search }) {
   await flushPlatformWrites();
 
   if (!query.trim()) {
-    return <EmptyState title="Ketik kata kunci di kotak cari" description="Cari masalah bisnis, artikel, alat, konsultan, jasa, atau pertanyaan komunitas." />;
+    return <EmptyState title="Ketik kata kunci di kotak cari" description="Cari masalah bisnis, konsultan, atau jasa konsultan." />;
   }
   return (
     <div className="space-y-5">
@@ -54,7 +54,7 @@ async function Results({ searchParams }: { searchParams: Search }) {
 export default function CariPage({ searchParams }: { searchParams: Search }) {
   return (
     <div className="space-y-6">
-      <PageHeader title="Hasil Pencarian" description="Pencarian di masalah bisnis, artikel, alat, konsultan, jasa, dan komunitas." />
+      <PageHeader title="Hasil Pencarian" description="Pencarian di masalah bisnis, konsultan, dan jasa konsultan." />
       <Suspense fallback={<p role="status" className="text-sm text-muted">Mencari...</p>}>
         <Results searchParams={searchParams} />
       </Suspense>

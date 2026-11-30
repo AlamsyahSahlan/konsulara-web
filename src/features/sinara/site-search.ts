@@ -1,10 +1,8 @@
-import { ARTICLES } from "@/features/sinara/articles";
-import { SEED_QUESTIONS } from "@/features/sinara/community";
 import { CONSULTANTS, type Consultant } from "@/features/sinara/consultants";
 import { PROBLEMS } from "@/features/sinara/problems";
 import { SERVICES, type ServiceItem } from "@/features/sinara/services";
 
-export type SearchHit = { kind: "Masalah A-Z" | "Artikel" | "Konsultan" | "Jasa" | "Komunitas"; title: string; text: string; href: string };
+export type SearchHit = { kind: "Masalah A-Z" | "Konsultan" | "Jasa"; title: string; text: string; href: string };
 
 function haystack(...parts: (string | readonly string[])[]): string {
   return parts.flat().join(" ").toLowerCase();
@@ -12,8 +10,6 @@ function haystack(...parts: (string | readonly string[])[]): string {
 
 const INDEX: { hit: SearchHit; text: string }[] = [
   ...PROBLEMS.map((item) => ({ hit: { kind: "Masalah A-Z" as const, title: item.title, text: item.summary, href: `/masalah/${item.slug}` }, text: haystack(item.title, item.summary, item.keywords) })),
-  ...ARTICLES.map((item) => ({ hit: { kind: "Artikel" as const, title: item.title, text: item.excerpt, href: `/artikel/${item.slug}` }, text: haystack(item.title, item.excerpt) })),
-  ...SEED_QUESTIONS.map((item) => ({ hit: { kind: "Komunitas" as const, title: item.title, text: item.body, href: `/komunitas/${item.id}` }, text: haystack(item.title, item.body) })),
 ];
 
 // Pencarian sederhana di seluruh isi situs: setiap kata harus ada di judul, ringkasan, atau kata kunci.

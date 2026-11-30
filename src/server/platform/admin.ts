@@ -40,7 +40,6 @@ export function overview() {
     },
     storage: getStorageStatus(),
     openReports: count("SELECT COUNT(*) n FROM reports WHERE status='open'"),
-    questions: count("SELECT COUNT(*) n FROM questions WHERE hidden=0"),
     outbox: count("SELECT COUNT(*) n FROM notifications WHERE channel!='inapp' AND status='dicatat'"),
   };
 }

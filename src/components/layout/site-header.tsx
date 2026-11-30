@@ -16,8 +16,6 @@ const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
 export const INFO_MENU = [
   { href: "/cek-masalah", label: "Cek Masalah" },
   { href: "/masalah", label: "Masalah A-Z" },
-  { href: "/artikel", label: "Artikel Bisnis" },
-  { href: "/komunitas", label: "Komunitas" },
   { href: "/tentang", label: "Tentang Konsulara" },
 ] as const;
 
@@ -242,7 +240,7 @@ export function SiteHeader() {
         <ul className="no-scrollbar mx-auto flex max-w-[96rem] items-center gap-0.5 overflow-x-auto px-4 sm:px-6 lg:justify-center lg:gap-1 min-[1440px]:px-8">
           {CATEGORIES.map((category) => (
             <li key={category.id}>
-              <Link href={`/artikel?bidang=${category.id}`} className="block px-2.5 py-2 text-xs font-medium text-white/90 hover:text-white hover:underline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white sm:text-[13px] xl:px-3 xl:py-2.5 xl:text-sm">{category.name}</Link>
+              <Link href={`/konsultan?bidang=${category.id}`} className="block px-2.5 py-2 text-xs font-medium text-white/90 hover:text-white hover:underline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white sm:text-[13px] xl:px-3 xl:py-2.5 xl:text-sm">{category.name}</Link>
             </li>
           ))}
         </ul>

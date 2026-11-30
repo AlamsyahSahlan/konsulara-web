@@ -13,12 +13,10 @@ Pemetaan dari Alodokter ke Konsulara dan rincian alurnya ada di [docs/alur-konsu
 | Cari dokter spesialis | **Cari Konsultan** menurut bidang, kota, tarif, ketersediaan, dan filter tatap muka; profil terverifikasi memuat ulasan | `/konsultan`, `/konsultan/[id]` |
 | Buat janji | **Janji Saya**: pilih slot, bayar invoice, unduh kuitansi PDF, konfirmasi penyelesaian sesi atau ajukan komplain perlindungan dana, beri ulasan | `/janji`, `/invoice/[id]` |
 | Penyakit A-Z | **Masalah Bisnis A-Z**: 24 masalah dengan ciri, penyebab, langkah awal, dan kapan perlu konsultan | `/masalah`, `/masalah/[slug]` |
-| Artikel kesehatan | **Artikel Bisnis** (22 artikel bawaan plus artikel yang ditulis admin) tanpa perlu daftar | `/artikel`, `/artikel/[slug]` |
-| Komunitas | **Komunitas Tanya-Jawab**: pebisnis bertanya, konsultan terverifikasi menjawab, konten dapat dilaporkan | `/komunitas`, `/komunitas/[id]` |
 | Jasa konsultan | **Jasa Konsultan**: katalog jasa siap pesan (pembukuan, perizinan, pemasaran, operasional) dari konsultan terverifikasi atau profil contoh | `/jasa`, `/jasa/[id]` |
-| Portal dokter / mitra | **Portal Konsultan**: daftar, lengkapi profil, unggah KTP/sertifikat, atur kuota harian & cuti, kelola sesi & jasa, tarik saldo penghasilan, jawab komunitas, promosi bersama PROMA | `/portal-konsultan` |
+| Portal dokter / mitra | **Portal Konsultan**: daftar, lengkapi profil, unggah KTP/sertifikat, atur kuota harian & cuti, kelola sesi & jasa, tarik saldo penghasilan, promosi bersama PROMA | `/portal-konsultan` |
 | Akun, lupa sandi, notifikasi | Daftar, masuk, pemulihan kata sandi mandiri, profil, ganti kata sandi, hapus akun, notifikasi dalam aplikasi | `/daftar`, `/masuk`, `/lupa-sandi`, `/akun`, `/notifikasi` |
-| Admin | **Dashboard Admin**: verifikasi konsultan (terkunci sampai KTP lengkap), sengketa dana, persetujuan transfer pencairan konsultan, laporan penyalahgunaan, artikel, pengguna, antrean pesan, cadangan SQLite, catatan audit | `/admin` |
+| Admin | **Dashboard Admin**: verifikasi konsultan (terkunci sampai KTP lengkap), sengketa dana, persetujuan transfer pencairan konsultan, laporan penyalahgunaan, pengguna, antrean pesan, cadangan SQLite, catatan audit | `/admin` |
 | Kantor Virtual 3D | **Kantor Virtual**: simulasi interaktif 3D enam karakter agen Konsulara | `/office` |
 | Tentang, privasi, syarat | Halaman kepercayaan yang jujur tentang sifat layanan | `/tentang`, `/privasi`, `/syarat` |
 
